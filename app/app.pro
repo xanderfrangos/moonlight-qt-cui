@@ -242,7 +242,6 @@ SOURCES += \
     wm.cpp
 
 HEADERS += \
-    logdispatch.h \
     streaming/video/videothreadpriority.h \
     streaming/video/timinggraph.h \
     streaming/input/dualsensehid.h \
@@ -284,6 +283,7 @@ HEADERS += \
     settings/streamingpreferences.h \
     settings/vrrtimingoptions.h \
     settings/timestamppacingoptions.h \
+    diagnostics/asynclogwriter.h \
     diagnostics/diagnosticcapture.h \
     diagnostics/gputrace.h \
     diagnostics/diagnosticzip.h \

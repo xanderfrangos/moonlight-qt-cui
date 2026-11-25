@@ -1929,6 +1929,14 @@ boundaries and obtaining the missing evidence.
 
 ## 13. Trace architecture and replay fidelity
 
+SDL, Qt and FFmpeg messages share a process log writer. During streaming,
+callbacks enqueue messages on a dedicated worker started before the handlers
+are installed. This avoids re-entering the logger while SDL holds its log lock
+and Qt starts a pool thread. A warning raised while writing, such as a failed
+write, goes straight to stderr without taking the logger's locks. If the
+worker cannot start, logging falls back to synchronous writes.
+A drain waits for queued and in-flight writes before closing a session capture.
+
 `MOONLIGHT_VRR_TRACE` enables a local CSV or compressed `.vrrtrace` capture;
 `MOONLIGHT_VRR_DEEP_TRACE` adds diagnostic detail. The bounded producer queue
 and background writer keep formatting, compression and I/O off frame delivery.
@@ -2748,13 +2756,14 @@ waiter wakes early by the 95th percentile of its last 19 sleep overruns
   one-time warning is emitted after releasing the pacing mutex, waking the
   worker and returning the evicted decoder surface. A Windows capture showed
   a logger worker-start warning recursively entering the locked Qt thread
-  pool from an MMCSS decoder thread, freezing frame delivery. The logger now
-  starts workers at normal priority. `LogDispatch` writes nested startup
-  warnings directly; warnings from the writer itself go to stderr without
-  taking the logger locks. Both queued writes and final flush use that guard.
-  `tst_logdispatch` covers startup and writer re-entry, including a real Qt
-  worker. This fixes the captured lock cycle; live streaming validation is
-  still required.
+  pool from an MMCSS decoder thread, freezing frame delivery. That pool's
+  thread also exited after 30 s idle, so a later message could start a new
+  one from a decoder thread. Since 2026-12-06 Nonary's `AsyncLogWriter`
+  (`73142655`) replaces the pool: one writer thread starts at launch, before
+  the log handlers are installed, and lives until exit, so streaming never
+  starts a logger thread. Warnings from the writer itself still go to stderr
+  (section 13). `tst_asynclogwriter` covers ordering, drain, the shutdown
+  flush, the synchronous fallback and writer re-entry.
 - **V-Sync with a V-sync source:** the frame is released at the first V-blank
   at or after (target + trim), minus the learned release-to-present time, a
   2 ms margin (4.5 ms under Gamescope; see below) and any margin added by
