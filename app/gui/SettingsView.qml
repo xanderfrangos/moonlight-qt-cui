@@ -636,6 +636,7 @@ Flickable {
                         property int displayRefreshRate: 0
                         property int recommendedFps: 0
                         property bool vrrDetectable: true
+                        property int fpsLimit: 0
 
                         function updateBitrateForSelection() {
                             var selectedFps = parseInt(model.get(fpsComboBox.currentIndex).video_fps)
@@ -727,8 +728,9 @@ Flickable {
                                         Layout.fillWidth: SystemProperties.tvMode
                                         maximumLength: 4
                                         inputMethodHints: Qt.ImhDigitsOnly
-                                        placeholderText: fpsListModel.get(fpsComboBox.currentIndex).video_fps
-                                        validator: IntValidator{bottom:10; top:9999}
+                                        placeholderText: fpsComboBox.currentIndex >= 0 && fpsComboBox.currentIndex < fpsListModel.count ?
+                                                             fpsListModel.get(fpsComboBox.currentIndex).video_fps : ""
+                                        validator: IntValidator{bottom:10; top:fpsComboBox.fpsLimit >= 10 ? fpsComboBox.fpsLimit : 9999}
                                         focus: true
 
                                         onTextChanged: {
@@ -763,6 +765,8 @@ Flickable {
 
                         function choiceText(choice) {
                             switch (choice.kind) {
+                            case "low-latency-vrr":
+                                return qsTr("%1 FPS (Low-latency VRR)").arg(choice.video_fps)
                             case "custom":
                                 return qsTr("Custom (%1 FPS)").arg(choice.video_fps)
                             default:
@@ -794,7 +798,11 @@ Flickable {
                                 }
                             }
 
-                            var choices = StreamingPreferences.getFpsChoices(getRefreshRates())
+                            // Ultra Low Latency caps the stream below the display maximum
+                            fpsLimit = StreamingPreferences.enableVrr && StreamingPreferences.effectiveVsync &&
+                                       !StreamingPreferences.timestampPacing && StreamingPreferences.ultraLowLatencyVrr ?
+                                       SystemProperties.getUltraLowLatencyVrrFpsLimit() : 0
+                            var choices = StreamingPreferences.getFpsChoices(getRefreshRates(), fpsLimit)
                             model.clear()
                             var hasCustomChoice = false
 
@@ -834,6 +842,7 @@ Flickable {
                             }
 
                             var saved_fps = StreamingPreferences.fps
+                            if (fpsLimit > 0) saved_fps = Math.min(saved_fps, fpsLimit)
                             var found = StreamingPreferences.nativeFps || StreamingPreferences.recommendedFps
                             if (StreamingPreferences.nativeFps) {
                                 currentIndex = 0
@@ -883,6 +892,9 @@ Flickable {
                         Component.onCompleted: {
                             reinitialize()
                             languageChanged.connect(reinitialize)
+                            StreamingPreferences.enableVsyncChanged.connect(reinitialize)
+                            StreamingPreferences.enableVrrChanged.connect(reinitialize)
+                            StreamingPreferences.ultraLowLatencyVrrChanged.connect(reinitialize)
                         }
 
                         model: ListModel {
@@ -2107,6 +2119,24 @@ Flickable {
                                           qsTr("VRR uses adaptive presentation in borderless fullscreen. Choose your display's full refresh rate, or a lower VRR option for more headroom or lower latency.")
                                         :
                                           qsTr("VRR requires V-Sync. Enable V-Sync to change this setting.")
+                    }
+
+                    CheckBox {
+                        objectName: "ultraLowLatencyVrr"
+                        hoverEnabled: !SystemProperties.hoverEffectsDisabled
+                        text: qsTr("Ultra Low Latency")
+                        font.pointSize: 12
+                        visible: StreamingPreferences.enableVrr && !StreamingPreferences.timestampPacing
+                        enabled: StreamingPreferences.effectiveVsync
+                        checked: StreamingPreferences.ultraLowLatencyVrr
+                        onToggled: StreamingPreferences.ultraLowLatencyVrr = checked
+
+                        ToolTip.delay: 1000
+                        ToolTip.timeout: 10000
+                        ToolTip.visible: InputModeTracker.gamepadActive ? visualFocus : hovered
+                        ToolTip.text: qsTr("Shows frames with no buffered frame on supported Windows 11 systems and SteamOS 3.10 or later in Gaming Mode. This can save 1 to 2 frames of latency.") + "\n\n" +
+                                      qsTr("Caps a 120 Hz display at 116 FPS when supported. Other setups use five-sixths of the refresh rate and keep their configured buffer.") +
+                                      (fpsComboBox.fpsLimit > 0 ? "\n\n" + qsTr("Current frame rate limit: %1 FPS").arg(fpsComboBox.fpsLimit) : "")
                     }
 
                     CheckBox {

@@ -319,7 +319,8 @@ bool Session::chooseDecoder(StreamingPreferences::VideoDecoderSelection vds,
                             bool gamescopeMailbox, int vrrLatencyMode, bool gamescopeRepaint,
                             VrrTimingOptions vrrTimingOptions,
                             int ditheringMode, bool temporalDithering, int debandMode,
-                            int ditherGrainMode, TimestampPacingOptions timestampPacing)
+                            int ditherGrainMode, TimestampPacingOptions timestampPacing,
+                            bool ultraLowLatencyVrr)
 {
     DECODER_PARAMETERS params = {};
 
@@ -337,6 +338,7 @@ bool Session::chooseDecoder(StreamingPreferences::VideoDecoderSelection vds,
     params.enableVsync = enableVsync;
     params.enableFramePacing = enableFramePacing;
     params.enableVrr = enableVrr;
+    params.ultraLowLatencyVrr = ultraLowLatencyVrr;
     // Playback already sets enableVrr; the probe uses preferVrrRenderer alone so
     // it can match that renderer/color policy without starting VRR presentation.
     params.preferVrrRenderer = preferVrrRenderer || enableVrr;
@@ -877,6 +879,27 @@ Session::PacingSettings Session::resolvePacingSettings(SDL_Window* window, bool 
 
 void Session::snapshotPresentationSettings(SDL_Window* window)
 {
+    // Ultra Low Latency caps the stream below the display maximum before
+    // VRR checks its headroom. The cap holds for the whole session.
+    m_PresentationSettings.ultraLowLatencyVrr = false;
+    const bool requestedVrr = m_Preferences->enableVrr && !m_Preferences->timestampPacing();
+    int ullRefreshRate = 0;
+    if (requestedVrr && m_Preferences->effectiveVsync() && m_Preferences->ultraLowLatencyVrr &&
+            StreamUtils::tryGetDisplayRefreshRate(window, ullRefreshRate)) {
+        m_PresentationSettings.ultraLowLatencyVrr =
+            StreamUtils::supportsUltraLowLatencyVrr(window, ullRefreshRate, m_Preferences->enableHdr);
+        const int limit = VrrRatePolicy::ultraLowLatencyMaxFps(
+            ullRefreshRate, m_PresentationSettings.ultraLowLatencyVrr);
+        if (limit > 0) {
+            const int requestedFps = m_StreamConfig.fps;
+            m_StreamConfig.fps = std::min(m_StreamConfig.fps, limit);
+            SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
+                        "Ultra Low Latency VRR: %s, requested %d FPS, cap %d FPS, streaming at %d FPS",
+                        m_PresentationSettings.ultraLowLatencyVrr ? "native presenter qualified" : "five-sixths fallback",
+                        requestedFps, limit, m_StreamConfig.fps);
+        }
+    }
+
     const PacingSettings pacing = resolvePacingSettings(window, true);
     m_PresentationSettings.timestampPacing = pacing.timestampPacing;
     m_PresentationSettings.effectiveVsync = pacing.effectiveVsync;
@@ -3968,7 +3991,8 @@ void Session::exec()
                                m_PresentationSettings.temporalDithering,
                                m_PresentationSettings.debandMode,
                                m_PresentationSettings.ditherGrainMode,
-                               m_PresentationSettings.timestampPacing)) {
+                               m_PresentationSettings.timestampPacing,
+                               m_PresentationSettings.enableVrr && m_PresentationSettings.ultraLowLatencyVrr)) {
                 SDL_UnlockMutex(m_DecoderLock);
                 SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
                              "Failed to recreate decoder after reset");

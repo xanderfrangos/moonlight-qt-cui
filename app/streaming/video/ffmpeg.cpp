@@ -742,7 +742,8 @@ bool FFmpegVideoDecoder::completeInitialization(const AVCodec* decoder, enum AVP
                                      .arg(m_FrontendRenderer->getCalibrationIdentity())
                                      .arg(decoder != nullptr ? decoder->name : "pyrowave"),
                                  params->vrrLatencyMode, params->vrrTimingOptions,
-                                 params->timestampPacing)) {
+                                 params->timestampPacing,
+                                 params->ultraLowLatencyVrr)) {
             return false;
         }
 

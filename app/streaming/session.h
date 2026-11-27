@@ -383,7 +383,8 @@ private:
                        int ditheringMode = 0,
                        bool temporalDithering = false, int debandMode = 0,
                        int ditherGrainMode = 0,
-                       TimestampPacingOptions timestampPacing = {});
+                       TimestampPacingOptions timestampPacing = {},
+                       bool ultraLowLatencyVrr = false);
 
     static
     void clStageStarting(int stage);
@@ -448,6 +449,7 @@ private:
         bool enableVrr = false;
         // Pacing to smoothed host timestamps. Never enabled with VRR.
         TimestampPacingOptions timestampPacing;
+        bool ultraLowLatencyVrr = false;
         int vrrLatencyMode = 0;
         VrrTimingOptions vrrTimingOptions;
         bool gamescopeMailbox = false;

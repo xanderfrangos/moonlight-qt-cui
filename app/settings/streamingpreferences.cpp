@@ -270,11 +270,13 @@ void StreamingPreferences::reload()
     autoAdjustBitrate = settings.value(SER_AUTOADJUSTBITRATE, true).toBool();
     enableVsync = settings.value(SER_VSYNC, true).toBool();
     enableVrr = settings.value(SER_ENABLEVRR, false).toBool();
-    // Waitable DXGI is the Windows VRR default, independent of the retired opt-in.
+    ultraLowLatencyVrr = settings.value("ultralowlatencyvrr", false).toBool();
+    // DXGI queue admission is automatic when the fallback chain supports it.
     settings.remove(QStringLiteral("experimentaldxgiwaitable"));
     // VRR adaptive presentation always requires tearing permission. Remove
     // the retired override so stale profiles cannot disable native VRR.
     settings.remove(QStringLiteral("allowvrrtearing"));
+    settings.remove(QStringLiteral("vrrallowtearing"));
     vrrLatencyMode = VLM_BALANCED;
     bool haveSavedVrrLatencyMode = false;
     if (settings.contains(SER_VRRLATENCYMODE)) {
@@ -735,6 +737,7 @@ void StreamingPreferences::save()
     settings.setValue(SER_AUTOADJUSTBITRATE, autoAdjustBitrate);
     settings.setValue(SER_VSYNC, enableVsync);
     settings.setValue(SER_ENABLEVRR, enableVrr);
+    settings.setValue("ultralowlatencyvrr", ultraLowLatencyVrr);
     settings.setValue(SER_VRRLATENCYMODE, vrrLatencyMode);
     settings.setValue(SER_VRRTIMINGPRESETREVISION, CURRENT_VRR_TIMING_PRESET_REVISION);
     settings.setValue("vrrbufferpermille", vrrBufferPerMille());
@@ -1230,12 +1233,12 @@ bool StreamingPreferences::effectiveVsync() const
     return enableVsync || GamescopeDisplayState::runningUnderGamescope();
 }
 
-QVariantList StreamingPreferences::getFpsChoices(const QVariantList& refreshRates) const
+QVariantList StreamingPreferences::getFpsChoices(const QVariantList& refreshRates, int fpsLimit) const
 {
-    return getFpsChoicesFor(refreshRates, fps);
+    return getFpsChoicesFor(refreshRates, fps, fpsLimit);
 }
 
-QVariantList StreamingPreferences::getFpsChoicesFor(const QVariantList& refreshRates, int savedFps)
+QVariantList StreamingPreferences::getFpsChoicesFor(const QVariantList& refreshRates, int savedFps, int fpsLimit)
 {
     std::vector<int> rates;
     rates.reserve(refreshRates.size());
@@ -1248,7 +1251,7 @@ QVariantList StreamingPreferences::getFpsChoicesFor(const QVariantList& refreshR
     }
 
     const std::vector<VrrFpsChoice> choices = VrrRatePolicy::buildChoices(
-        rates, savedFps);
+        rates, savedFps, false, fpsLimit);
     QVariantList result;
     for (const VrrFpsChoice& choice : choices) {
         QVariantMap item;
@@ -1258,6 +1261,9 @@ QVariantList StreamingPreferences::getFpsChoicesFor(const QVariantList& refreshR
         switch (choice.kind) {
         case VrrFpsChoiceKind::Fixed:
             item.insert("kind", "fixed");
+            break;
+        case VrrFpsChoiceKind::LowLatencyVrr:
+            item.insert("kind", "low-latency-vrr");
             break;
         case VrrFpsChoiceKind::Custom:
             item.insert("kind", "custom");

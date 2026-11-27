@@ -57,6 +57,7 @@ public:
     Q_INVOKABLE QRect getNativeResolution(int displayIndex);
     Q_INVOKABLE QRect getSafeAreaResolution(int displayIndex);
     Q_INVOKABLE int getRefreshRate(int displayIndex);
+    Q_INVOKABLE int getUltraLowLatencyVrrFpsLimit();
 
     // The current mode of the display a stream started now would use, as a
     // map with "width", "height" and "refreshRate" (0 if unknown), "vrr"
@@ -153,5 +154,6 @@ private:
 
     QVariantList audioDrivers;
     bool audioDriversProbed = false;
+    int ultraLowLatencyVrrFpsLimit = -1;
 };
 
