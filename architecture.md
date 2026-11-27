@@ -4,9 +4,9 @@ Source baseline: `master` based on `v6.2.0-daily.202` with VRR18 interval
 feedback revision 21 and worker Reduce judder mode 10, built on the full-refresh buffer policy in `b88a77ff`.
 moonlight-stream `master` is merged through `dc99771b` (2026-11-25).
 Buffer growth uses delivery and decode readiness at both ends of an interval.
-Windows uses DXGI at full refresh. Ultra Low Latency VRR is an opt-in
-zero-frame adaptive buffer for qualified Windows Composition and SteamOS
-Gaming Mode presentation.
+Windows uses DXGI at full refresh. Ultra Low Latency VRR uses qualified
+Windows Composition or SteamOS Gaming Mode presentation and retains the
+adaptive buffer configured in the VRR timing profile.
 The opt-in Windows Composition gap refresh uses first-packet RTP timing and
 verified independent-flip feedback as described in section 10.4.
 The custom profile exposes the frame allowance, timing target, score history,
@@ -164,20 +164,21 @@ The FPS picker is advisory and independent of the VRR setting. It offers fixed
 remains selectable. Toggling VRR does not rewrite saved FPS;
 `m_StreamConfig.fps` receives the requested preference.
 
-Ultra Low Latency (Nonary `17cf90ed`, in VRR Pacing Mode only) limits the
-request to the near-refresh rate on supported Windows 11 Composition and
-SteamOS 3.10 or later Gaming Mode surfaces. At 120, 144, and 288 Hz the native
-limits are 116, 138, and 264 FPS. Unsupported setups use the five-sixths
-limits (100, 120, and 240 FPS) and the configured adaptive buffer. The picker
-drops numeric choices above the limit across available outputs. Session
-startup (`snapshotPresentationSettings`) probes the actual streaming display
-before negotiation and caps `m_StreamConfig.fps` after the global, PC and app
+Ultra Low Latency (Nonary `17cf90ed` and `c4bc7097`, in VRR Pacing Mode only)
+limits the request to the near-refresh rate on supported Windows 11
+Composition and SteamOS 3.10 or later Gaming Mode surfaces. At 120, 144, and
+288 Hz the native limits are 116, 138, and 264 FPS. Unsupported setups use the
+five-sixths limits (100, 120, and 240 FPS). The picker drops numeric choices
+above the limit across available outputs. Session startup
+(`snapshotPresentationSettings`) probes the actual streaming display before
+negotiation and caps `m_StreamConfig.fps` after the global, PC and app
 settings are resolved, so Native and Recommended are capped too. Turning the
-option off restores the saved FPS, which the cap never rewrites. The final
-renderer must still qualify before the worker sets the adaptive buffer to
-zero. If the live presenter falls back after negotiation, the agreed FPS is
-retained and the configured buffer applies. Unlike Nonary, the fork keeps its
-Native/Recommended FPS settings, so toggling VRR doesn't swap the saved FPS.
+option off restores the saved FPS, which the cap never rewrites. If the live
+presenter falls back after negotiation, the agreed FPS is retained. The
+selected timing profile sets Moonlight's adaptive buffer allowance on both
+paths. Exact replay can still restore the former zero-buffer policy from
+captured parameters. Unlike Nonary, the fork keeps its Native/Recommended FPS
+settings, so toggling VRR doesn't swap the saved FPS.
 
 `snapshotPresentationSettings()` resolves that request for the session:
 
