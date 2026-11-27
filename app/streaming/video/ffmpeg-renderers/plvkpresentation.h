@@ -33,17 +33,20 @@ enum class PlVkVrrSurface
     Gamescope,
 };
 
+// The capability probe must try the same timed swapchain as playback.
+constexpr bool plVkRequestsScheduledPresentation(bool enableVrr, bool ultraLowLatency,
+                                                 bool testOnly, bool timingExperiment)
+{
+    return enableVrr && (ultraLowLatency || (!testOnly && timingExperiment));
+}
+
 // Called only after the session and renderer have qualified for VRR. The
 // predicate must query the actual Vulkan surface, including any WSI layer.
 template<typename SupportsMode>
 std::optional<VkPresentModeKHR> selectPlVkVrrPresentMode(
     PlVkVrrSurface surface, bool gamescopeWsi, bool gamescopeMailbox,
-    SupportsMode supportsMode, bool ultraLowLatency = false)
+    SupportsMode supportsMode)
 {
-    if (surface == PlVkVrrSurface::Gamescope && gamescopeWsi && ultraLowLatency &&
-        supportsMode(VK_PRESENT_MODE_MAILBOX_KHR)) {
-        return VK_PRESENT_MODE_MAILBOX_KHR;
-    }
     if (surface == PlVkVrrSurface::Wayland) {
         if (supportsMode(VK_PRESENT_MODE_MAILBOX_KHR)) {
             return VK_PRESENT_MODE_MAILBOX_KHR;

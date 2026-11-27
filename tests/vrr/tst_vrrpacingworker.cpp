@@ -1531,7 +1531,7 @@ void testCompositorAdmissionKeepsDecodedFrameReplaceable()
         expect(lifetime.releases.load() == 1, "worker must release each decoded frame exactly once");
 }
 
-void testGamescopePacesEarlySubmissions()
+void testGamescopePacesEarlySubmissions(int streamRateHz)
 {
     class Backend : public NativeScheduledPresenter {
     public:
@@ -1553,14 +1553,14 @@ void testGamescopePacesEarlySubmissions()
     PacerTelemetry telemetry;
     std::array<TrackedFrameLifetime, 12> lifetimes;
     auto config = enabledConfig();
-    config.streamRateHz = 120;
+    config.streamRateHz = streamRateHz;
     {
         VrrPacingWorker worker(&backend, config, &telemetry);
         expect(worker.start(), "Gamescope timing worker must start");
         unsigned ticks = 0;
         for (unsigned i = 0; i < lifetimes.size(); ++i) {
-            // Alternate delivery jitter while the source moves from 120 to 60 FPS.
-            if (i) ticks += i < 5 ? 750 : 1500;
+            // Alternate delivery jitter while the source drops to 60 FPS.
+            if (i) ticks += i < 5 ? 90000 / streamRateHz : 1500;
             const auto arrival = 1000000 + ticks * 100 / 9 + (i % 2 == 0 ? 3500 : 0);
             g_SteppedTestClockUs.store(std::max<uint64_t>(g_SteppedTestClockUs.load(), arrival));
             worker.submit(makeTrackedPacedFrame(i + 1, ticks, LiGetMicroseconds(), lifetimes[i]));
@@ -4699,7 +4699,8 @@ int main()
     runNamed("testShortAndAlreadyCompleteDecodeReadiness()", [&] { testShortAndAlreadyCompleteDecodeReadiness(); });
     runNamed("testTimestampedDecodeCompletion()", [&] { testTimestampedDecodeCompletion(); });
     runNamed("testNativeScheduledEnqueueCadenceAndLifecycle()", [&] { testNativeScheduledEnqueueCadenceAndLifecycle(); });
-    runNamed("testGamescopePacesEarlySubmissions()", testGamescopePacesEarlySubmissions);
+    runNamed("testGamescopePacesEarlySubmissions(120)", [] { testGamescopePacesEarlySubmissions(120); });
+    runNamed("testGamescopePacesEarlySubmissions(116)", [] { testGamescopePacesEarlySubmissions(116); });
     runNamed("testCompositorAdmissionKeepsDecodedFrameReplaceable()", testCompositorAdmissionKeepsDecodedFrameReplaceable);
     runNamed("testTelemetrySnapshotsRemainCumulative()", [&] { testTelemetrySnapshotsRemainCumulative(); });
     runNamed("testSuspendDiscardAndFreshFrame()", [&] { testSuspendDiscardAndFreshFrame(); });

@@ -687,8 +687,9 @@ bool PlVkRenderer::tryInitializeDevice(VkPhysicalDevice device, VkPhysicalDevice
         isExtensionSupportedByPhysicalDevice(device, VK_GOOGLE_DISPLAY_TIMING_EXTENSION_NAME);
     if (gamescopeTiming) optionalExtensions.push_back(VK_GOOGLE_DISPLAY_TIMING_EXTENSION_NAME);
 #ifdef VK_EXT_present_timing
-    const bool schedulingRequested = decoderParams->enableVrr && !decoderParams->testOnly &&
-        qgetenv("MOONLIGHT_VRR_VULKAN_SCHEDULED") == "1" &&
+    const bool schedulingRequested = plVkRequestsScheduledPresentation(
+        decoderParams->enableVrr, decoderParams->ultraLowLatencyVrr, decoderParams->testOnly,
+        qgetenv("MOONLIGHT_VRR_VULKAN_SCHEDULED") == "1") &&
         (isWaylandPresentation(videoDriver) || (gamescopeWsi && videoDriver &&
                                                !strcmp(videoDriver, "x11"))) &&
         !SDL_GetWindowData(m_Window, "moonlight.vulkan-scheduled-failed");
@@ -1053,7 +1054,8 @@ bool PlVkRenderer::initialize(PDECODER_PARAMETERS params)
     vkInstParams.num_extensions = (int)instanceExtensions.size();
 #if defined(Q_OS_LINUX) && defined(VK_EXT_present_timing)
     const char* timingInstanceExtension = VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME;
-    if (params->enableVrr && !params->testOnly && qgetenv("MOONLIGHT_VRR_VULKAN_SCHEDULED") == "1" &&
+    if (plVkRequestsScheduledPresentation(params->enableVrr, params->ultraLowLatencyVrr, params->testOnly,
+            qgetenv("MOONLIGHT_VRR_VULKAN_SCHEDULED") == "1") &&
         std::none_of(instanceExtensions.begin(), instanceExtensions.end(), [](const char* name) {
             return !strcmp(name, VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME);
         })) {
@@ -1518,6 +1520,7 @@ void PlVkRenderer::selectLegacyPresentMode(PDECODER_PARAMETERS params)
 void PlVkRenderer::selectPresentationMode(PDECODER_PARAMETERS params)
 {
     m_VrrRequested = params->enableVrr;
+    m_UltraLowLatencyVrr = false;
     m_VrrSuspended = false;
     m_VrrWindowChangePending.store(false);
     m_VrrFramePrepared = false;
@@ -1588,25 +1591,24 @@ void PlVkRenderer::selectPresentationMode(PDECODER_PARAMETERS params)
     else if (isImmediatePresentation(videoDriver)) {
         surface = PlVkVrrSurface::Immediate;
     }
+#ifdef Q_OS_LINUX
     if (supportsScheduledPresentation()) {
         m_VkPresentMode = VK_PRESENT_MODE_FIFO_KHR;
         m_VrrFallbackReason = VrrFallbackReason::NoFallback;
         m_DeferredAcquireEnabled = true;
         const bool fullRefresh = params->frameRate >= params->vrrDisplayRefreshHz;
         m_WaylandFullRefreshPresent = surface == PlVkVrrSurface::Wayland && fullRefresh;
-        if (gamescopeWsi && fullRefresh)
+        m_UltraLowLatencyVrr = gamescopeWsi && params->ultraLowLatencyVrr;
+        if (gamescopeWsi && (fullRefresh || m_UltraLowLatencyVrr))
             m_GamescopeRefreshPeriodUs = 1000000 / params->vrrDisplayRefreshHz;
         return;
     }
+#endif
     const auto supportsMode = [this](VkPresentModeKHR candidate) {
         return isPresentModeSupportedByPhysicalDevice(m_Vulkan->phys_device, candidate);
     };
-    // Explicit Mailbox prevents Gamescope WSI's FIFO compatibility path from
-    // keeping an extra frame downstream of the VRR worker.
     const auto mode = selectPlVkVrrPresentMode(surface, gamescopeWsi, params->gamescopeMailbox,
-        supportsMode, params->ultraLowLatencyVrr);
-    m_UltraLowLatencyVrr = params->ultraLowLatencyVrr && gamescopeWsi &&
-                         mode == VK_PRESENT_MODE_MAILBOX_KHR;
+        supportsMode);
     if (mode) {
         m_VkPresentMode = *mode;
         m_VrrFallbackReason = VrrFallbackReason::NoFallback;
