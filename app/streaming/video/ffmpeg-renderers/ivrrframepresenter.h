@@ -357,6 +357,8 @@ struct VrrPrepareResult {
     VrrPresentFeedback feedback;
 };
 
+enum class VrrCompositorCadence { Disabled, WaylandFrameCallback, GamescopeFifo };
+
 // The VRR pacing worker calls these without IFFmpegRenderer's render lock,
 // which only Pacer::renderFrame(), setHdrMode() and notifyWindowChanged() take.
 // A presenter must exclude its own window and HDR changes from these calls;
@@ -416,7 +418,7 @@ public:
                                        uint64_t /*periodUs*/) {}
 
     // A refresh-paced compositor provides both admission and display cadence.
-    virtual bool usesCompositorCadence() const { return false; }
+    virtual VrrCompositorCadence compositorCadence() const { return VrrCompositorCadence::Disabled; }
 
     // Called on the pacing thread before claiming a decoded frame. A bounded
     // wait lets fresher decoder output replace the queued frame in the meantime.
