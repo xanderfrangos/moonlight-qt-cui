@@ -143,6 +143,9 @@ class IPyroWaveSurfacePool;
 class IPyroWaveVulkanPool;
 
 class GpuTrace;
+struct VrrPresentFeedback;
+using CapturePresentObserver = std::function<void(const VrrPresentFeedback&)>;
+
 class IFFmpegRenderer : public Overlay::IOverlayRenderer {
 public:
     enum class RendererType {
@@ -183,6 +186,12 @@ public:
     // How long the last renderFrame() waited for its frame's GPU decode to
     // finish, for renderers that wait for it explicitly
     virtual uint64_t lastDecodeWaitUs() { return 0; }
+
+    // Renderers opt in only when they can report a successful native
+    // submission. Asynchronous renderers may retain the observer.
+    virtual void renderFrameWithCaptureTiming(AVFrame* frame, const CapturePresentObserver&) {
+        renderFrame(frame);
+    }
     virtual GpuTrace* gpuDiagnosticTrace() { return nullptr; }
 
     enum class InitFailureReason
