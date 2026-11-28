@@ -1571,6 +1571,9 @@ void FFmpegVideoDecoder::stringifyVideoStats(VIDEO_STATS& stats, char* output, i
     }
     else {
         const auto capture = m_Pacer->captureLatencyStats();
+        // Round upward so one decimal place never understates the bound.
+        const double displayedBoundMs =
+            (capture.uncertaintyUs / 100 + (capture.uncertaintyUs % 100 != 0)) / 10.0;
         if (!capture.valid) {
             footerLength = snprintf(footer, sizeof(footer), "%s: unavailable\n", label);
         }
@@ -1578,7 +1581,7 @@ void FFmpegVideoDecoder::stringifyVideoStats(VIDEO_STATS& stats, char* output, i
             footerLength = snprintf(footer, sizeof(footer),
                 "%s: unavailable | Capture-to-submit (estimate) %.1f / %.1f ms (median / p95, timing ±%.1f ms)\n",
                 label, capture.medianUs / 1000.0, capture.p95Us / 1000.0,
-                capture.uncertaintyUs / 1000.0);
+                displayedBoundMs);
         }
         else {
             using Vrr13::PresentationTimeKind;
@@ -1587,7 +1590,7 @@ void FFmpegVideoDecoder::stringifyVideoStats(VIDEO_STATS& stats, char* output, i
             footerLength = snprintf(footer, sizeof(footer),
                 "%s: %.1f / %.1f ms (%s, median / p95, timing ±%.1f ms, coverage %.0f%%)\n",
                 label, capture.medianUs / 1000.0, capture.p95Us / 1000.0, endpoint,
-                capture.uncertaintyUs / 1000.0, 100.0 * capture.displayed / capture.eligible);
+                displayedBoundMs, 100.0 * capture.displayed / capture.eligible);
         }
     }
 
