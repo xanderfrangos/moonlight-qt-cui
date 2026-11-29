@@ -8,6 +8,8 @@
 #include "settings/controllerbuttonstyle.h"
 #include "streaming/streamutils.h"
 #ifdef Q_OS_DARWIN
+#include <CoreFoundation/CoreFoundation.h>
+#include <QElapsedTimer>
 #include "video/ffmpeg-renderers/macdisplaytiming.h"
 #endif
 #include "streaming/vrrratepolicy.h"
@@ -656,24 +658,20 @@ Session::getDecoderAvailability(SDL_Window* window,
     return hw ? DecoderAvailability::Hardware : DecoderAvailability::Software;
 }
 
-bool Session::populateDecoderProperties(SDL_Window* window)
+bool Session::populateDecoderProperties(SDL_Window* window, int frameRate, bool probeMacUltraLowLatency)
 {
     IVideoDecoder* decoder;
 
-    // NB: We pass the real renderer selection rather than RS_PROBE_ONLY
-    // here because this is operating on the real streaming window, and
-    // instantiating Metal or AVSBDL renderers can interfere with MoltenVK's
-    // attempt to change the window's colorspace, causing washed out colors.
-    // Match playback's Linux Vulkan preference so the host color-range request
-    // is valid for the renderer that will actually present. Do not pass
-    // enableVrr here: test-only probing must not start VRR presentation.
+    // Match playback's renderer selection and VRR preference so that the host
+    // color-range request is valid for the renderer that will present.
+    // Test-only probing must not start VRR presentation.
     if (!chooseDecoder(m_PresentationSettings.decoderSelection,
                        m_PresentationSettings.rendererSelection,
                        window,
                        m_SupportedVideoFormats.first(),
                        m_StreamConfig.width,
                        m_StreamConfig.height,
-                       m_StreamConfig.fps,
+                       frameRate,
                        false, false, true, decoder,
                        false,
                        m_PresentationSettings.enableVrr ||
@@ -687,6 +685,22 @@ bool Session::populateDecoderProperties(SDL_Window* window)
                        m_PresentationSettings.downscalingFilter)) {
         return false;
     }
+
+    std::unique_ptr<IVideoDecoder> decoderOwner(decoder);
+#if defined(Q_OS_DARWIN) && defined(HAVE_FFMPEG)
+    if (probeMacUltraLowLatency) {
+        auto* ffmpeg = dynamic_cast<FFmpegVideoDecoder*>(decoder);
+        if (ffmpeg == nullptr || !ffmpeg->probeUltraLowLatencyVrr()) {
+            return false;
+        }
+        const auto timing = queryMacDisplayTiming(window);
+        if (!timing.nativeFullscreen || !timing.matchesExternalVariableRefresh(m_MacUltraLowLatencyTarget)) {
+            return false;
+        }
+    }
+#else
+    Q_UNUSED(probeMacUltraLowLatency);
+#endif
 
     m_VideoCallbacks.capabilities = decoder->getDecoderCapabilities();
     if (m_VideoCallbacks.capabilities & CAPABILITY_PULL_RENDERER) {
@@ -723,8 +737,6 @@ bool Session::populateDecoderProperties(SDL_Window* window)
     if (decoder->isAlwaysFullScreen()) {
         m_IsFullScreen = true;
     }
-
-    delete decoder;
 
     return true;
 }
@@ -1431,7 +1443,7 @@ bool Session::initialize(QQuickWindow* qtWindow)
 
         // Populate decoder-dependent properties.
         // Must be done after validateLaunch() since m_StreamConfig is finalized.
-        ret = populateDecoderProperties(testWindow);
+        ret = populateDecoderProperties(testWindow, m_StreamConfig.fps);
     }
 
     SDL_DestroyWindow(testWindow);
@@ -1461,7 +1473,11 @@ bool Session::validateLaunch(SDL_Window* testWindow)
     }
 
     if (m_Preferences->enableVrr && !m_Preferences->timestampPacing() && m_Preferences->effectiveVsync() &&
-            m_Preferences->ultraLowLatencyVrr && !m_PresentationSettings.ultraLowLatencyVrr) {
+            m_Preferences->ultraLowLatencyVrr && !m_PresentationSettings.ultraLowLatencyVrr
+#if defined(Q_OS_DARWIN) && defined(HAVE_FFMPEG)
+            && false // macOS qualifies its real fullscreen window in start().
+#endif
+            ) {
 #if defined(Q_OS_WIN)
         emitLaunchWarning(tr("Ultra Low Latency VRR is not supported on this display or system. Upgrade to Windows 11 or later if needed; a supported GPU and driver are also required. Low-latency presentation will not be used."));
 #elif defined(Q_OS_LINUX)
@@ -1868,8 +1884,7 @@ private:
     Session* m_Session;
 };
 
-void Session::getWindowDimensions(int& x, int& y,
-                                  int& width, int& height)
+int Session::getWindowDimensions(int& x, int& y, int& width, int& height)
 {
     int displayIndex = 0;
 
@@ -1933,7 +1948,110 @@ void Session::getWindowDimensions(int& x, int& y,
     }
 
     x = y = SDL_WINDOWPOS_CENTERED_DISPLAY(displayIndex);
+    return displayIndex;
 }
+
+SDL_Window* Session::createStreamWindow(int x, int y, int width, int height, Uint32 flags)
+{
+    // macOS features the app name in the menu bar and the document name in the title bar.
+#ifdef Q_OS_DARWIN
+    const auto name = m_Computer->name.toUtf8();
+#else
+    const auto name = (m_Computer->name + " - Moonlight").toUtf8();
+#endif
+    auto* window = SDL_CreateWindow(name.constData(), x, y, width, height,
+                                    flags | StreamUtils::getPlatformWindowFlags());
+    if (!window) {
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,
+                    "SDL_CreateWindow() failed with platform flags: %s", SDL_GetError());
+        window = SDL_CreateWindow(name.constData(), x, y, width, height, flags);
+    }
+    return window;
+}
+
+#if defined(Q_OS_DARWIN) && defined(HAVE_FFMPEG)
+void Session::qualifyMacUltraLowLatencyVrr()
+{
+    const int refresh = m_PresentationSettings.refreshRate;
+    const int fps = m_StreamConfig.fps;
+    if (!m_PresentationSettings.enableVrr || fps <= 0 ||
+            (m_PresentationSettings.rendererSelection != StreamingPreferences::RS_AUTO &&
+             m_PresentationSettings.rendererSelection != StreamingPreferences::RS_METAL)) {
+        return;
+    }
+
+    int x, y, width, height;
+    const int displayIndex = getWindowDimensions(x, y, width, height);
+    m_MacUltraLowLatencyTarget = queryMacDisplayTimingForDisplay(displayIndex);
+    if (m_MacUltraLowLatencyTarget.maximumFramesPerSecond != refresh ||
+            !m_MacUltraLowLatencyTarget.supportsExternalVariableRefreshRate(fps)) {
+        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
+                    "Ultra Low Latency VRR: selected display does not expose an external VRR range for %d FPS",
+                    fps);
+        return;
+    }
+
+    // Keep this exact window for playback. A hidden window cannot enter
+    // native Spaces fullscreen or establish that Metal can acquire a drawable.
+    m_Window = createStreamWindow(x, y, width, height, SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_RESIZABLE);
+    if (!m_Window) {
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,
+                    "Ultra Low Latency VRR: could not create the stream window: %s", SDL_GetError());
+        return;
+    }
+    auto timing = queryMacDisplayTiming(m_Window);
+    if (!timing.matchesExternalVariableRefresh(m_MacUltraLowLatencyTarget)) {
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,
+                    "Ultra Low Latency VRR: stream window timing differs from the selected display");
+    }
+    else if (SDL_SetWindowFullscreen(m_Window, SDL_WINDOW_FULLSCREEN_DESKTOP) != 0) {
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,
+                    "Ultra Low Latency VRR: could not enter native fullscreen: %s", SDL_GetError());
+    }
+    else {
+        QElapsedTimer transition;
+        transition.start();
+        // SDL's Cocoa fullscreen transition can finish asynchronously.
+        timing = queryMacDisplayTiming(m_Window);
+        while ((!timing.nativeFullscreen || !timing.hasValidTiming()) && transition.elapsed() < 3000) {
+            SDL_PumpEvents();
+            CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.01, false);
+            timing = queryMacDisplayTiming(m_Window);
+        }
+        if (!timing.nativeFullscreen || !timing.matchesExternalVariableRefresh(m_MacUltraLowLatencyTarget)) {
+            SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,
+                        "Ultra Low Latency VRR: stream window did not reach native fullscreen on the selected display (fullscreen %d, display %u, expected %u)",
+                        timing.nativeFullscreen, timing.displayId, m_MacUltraLowLatencyTarget.displayId);
+        }
+        else if (populateDecoderProperties(m_Window, fps, true)) {
+            m_PresentationSettings.ultraLowLatencyVrr = true;
+            return;
+        }
+        else {
+            SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,
+                        "Ultra Low Latency VRR: native Metal renderer probe failed");
+        }
+    }
+    SDL_DestroyWindow(m_Window);
+    m_Window = nullptr;
+}
+
+bool Session::invalidateMacUltraLowLatencyVrrIfDisplayChanged()
+{
+    if (!m_PresentationSettings.ultraLowLatencyVrr || !m_PresentationSettings.enableVrr) {
+        return false;
+    }
+    const auto timing = queryMacDisplayTiming(m_Window);
+    if (timing.nativeFullscreen && timing.matchesExternalVariableRefresh(m_MacUltraLowLatencyTarget)) {
+        return false;
+    }
+    SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,
+                "Ultra Low Latency VRR: native fullscreen display changed; retaining the negotiated stream rate with fixed pacing");
+    m_PresentationSettings.enableVrr = false;
+    m_PresentationSettings.enableFramePacing = m_PresentationSettings.effectiveVsync;
+    return true;
+}
+#endif
 
 void Session::updateOptimalWindowDisplayMode()
 {
@@ -3373,6 +3491,21 @@ void Session::start()
     // We're now active
     s_ActiveSession = this;
 
+#if defined(Q_OS_DARWIN) && defined(HAVE_FFMPEG)
+    if (m_Preferences->enableVrr && !m_Preferences->timestampPacing() && m_Preferences->effectiveVsync() &&
+            m_Preferences->ultraLowLatencyVrr) {
+        qualifyMacUltraLowLatencyVrr();
+        const bool qualified = m_PresentationSettings.ultraLowLatencyVrr;
+        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
+                    "Ultra Low Latency VRR: %s, streaming at %d FPS",
+                    qualified ? "native Metal presenter qualified" : "native Metal presenter unavailable",
+                    m_StreamConfig.fps);
+        if (!qualified) {
+            emitLaunchWarning(tr("Ultra Low Latency VRR is not supported on this display or system. An external variable-refresh display and compatible native fullscreen Metal renderer are required. Low-latency presentation will not be used."));
+        }
+    }
+#endif
+
     if (m_Preferences->traceVrrFrames) {
         Utils::flushLogs();
         const QJsonObject metadata{
@@ -3437,6 +3570,10 @@ void Session::exec()
 {
     // If the connection failed, clean up and abort the connection.
     if (!m_AsyncConnectionSuccess) {
+        if (m_Window) {
+            SDL_DestroyWindow(m_Window);
+            m_Window = nullptr;
+        }
         delete m_InputHandler;
         m_InputHandler = nullptr;
         SDL_QuitSubSystem(SDL_INIT_VIDEO);
@@ -3449,9 +3586,6 @@ void Session::exec()
     // we've emitted from the async connection thread.
     QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
     QCoreApplication::sendPostedEvents();
-
-    int x, y, width, height;
-    getWindowDimensions(x, y, width, height);
 
 #ifdef STEAM_LINK
     // We need a little delay before creating the window or we will trigger some kind
@@ -3494,31 +3628,11 @@ void Session::exec()
 #endif
     }
 
-    // We use only the computer name on macOS to match Apple conventions where the
-    // app name is featured in the menu bar and the document name is in the title bar.
-#ifdef Q_OS_DARWIN
-    std::string windowName = QString(m_Computer->name).toStdString();
-#else
-    std::string windowName = QString(m_Computer->name + " - Moonlight").toStdString();
-#endif
-
-    m_Window = SDL_CreateWindow(windowName.c_str(),
-                                x,
-                                y,
-                                width,
-                                height,
-                                defaultWindowFlags | StreamUtils::getPlatformWindowFlags());
+    const bool reuseFullscreenWindow = m_Window != nullptr;
     if (!m_Window) {
-        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,
-                    "SDL_CreateWindow() failed with platform flags: %s",
-                    SDL_GetError());
-
-        m_Window = SDL_CreateWindow(windowName.c_str(),
-                                    x,
-                                    y,
-                                    width,
-                                    height,
-                                    defaultWindowFlags);
+        int x, y, width, height;
+        getWindowDimensions(x, y, width, height);
+        m_Window = createStreamWindow(x, y, width, height, defaultWindowFlags);
         if (!m_Window) {
             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
                          "SDL_CreateWindow() failed: %s",
@@ -3558,13 +3672,12 @@ void Session::exec()
     }
 #endif
 
-    // Update the window display mode based on our current monitor
-    // for if/when we enter full-screen mode.
-    updateOptimalWindowDisplayMode();
-
-    // Enter full screen if requested
-    if (m_IsFullScreen) {
-        SDL_SetWindowFullscreen(m_Window, m_FullScreenFlag);
+    if (!reuseFullscreenWindow) {
+        // Configure the display mode before entering fullscreen.
+        updateOptimalWindowDisplayMode();
+        if (m_IsFullScreen) {
+            SDL_SetWindowFullscreen(m_Window, m_FullScreenFlag);
+        }
     }
 
     bool needsFirstEnterCapture = false;
@@ -3900,6 +4013,9 @@ void Session::exec()
                 refreshMayHaveChanged = refreshMayHaveChanged ||
                     event.window.event == SDL_WINDOWEVENT_DISPLAY_CHANGED;
 #endif
+#if defined(Q_OS_DARWIN) && defined(HAVE_FFMPEG)
+                forceRecreation = refreshMayHaveChanged && invalidateMacUltraLowLatencyVrrIfDisplayChanged();
+#endif
                 if (m_PresentationSettings.enableVrr && refreshMayHaveChanged) {
                     int currentRefreshRate = 0;
                     bool adaptiveDisplayAvailable = true;
@@ -3996,7 +4112,11 @@ void Session::exec()
             // if a GPU was removed).  Reset paths intentionally reuse the
             // presentation snapshot from Session::initialize() rather than
             // observing a mutable settings object midway through a stream.
-            // Only applyStreamSetting() changes the snapshot, on purpose.
+            // Only applyStreamSetting() and the Mac display check below
+            // change the snapshot, on purpose.
+#if defined(Q_OS_DARWIN) && defined(HAVE_FFMPEG)
+            invalidateMacUltraLowLatencyVrrIfDisplayChanged();
+#endif
             if (!chooseDecoder(m_PresentationSettings.decoderSelection,
                                m_PresentationSettings.rendererSelection,
                                m_Window, m_ActiveVideoFormat, m_ActiveVideoWidth,
@@ -4189,6 +4309,7 @@ DispatchDeferredCleanup:
     // This must be called after the decoder is deleted, because
     // the renderer may want to interact with the window
     SDL_DestroyWindow(m_Window);
+    m_Window = nullptr;
 
     if (iconSurface != nullptr) {
         SDL_FreeSurface(iconSurface);

@@ -40,6 +40,9 @@ public:
     virtual int getVideoOptions() override;
 
     virtual IFFmpegRenderer* getBackendRenderer();
+#ifdef Q_OS_DARWIN
+    bool probeUltraLowLatencyVrr() const;
+#endif
 
 private:
     enum class TestMode {

@@ -367,6 +367,15 @@ IFFmpegRenderer* FFmpegVideoDecoder::getBackendRenderer()
     return m_BackendRenderer;
 }
 
+#ifdef Q_OS_DARWIN
+bool FFmpegVideoDecoder::probeUltraLowLatencyVrr() const
+{
+    SDL_assert(m_TestOnly);
+    auto* presenter = m_FrontendRenderer->getVrrFramePresenter();
+    return presenter != nullptr && presenter->probeUltraLowLatencyVrr();
+}
+#endif
+
 void FFmpegVideoDecoder::reset()
 {
     // Join the stats graph sampling thread before anything it reads (Pacer,

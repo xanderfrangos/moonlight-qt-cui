@@ -15,6 +15,9 @@
 #include "diagnostics/diagnosticcapture.h"
 #include "displayprobe.h"
 #include "video/overlaypainter.h"
+#if defined(Q_OS_DARWIN) && defined(HAVE_FFMPEG)
+#include "video/ffmpeg-renderers/macdisplaytiming.h"
+#endif
 #ifdef HAVE_KWIN_SCANOUT_GUARD
 #include "streaming/kwinscanoutguard.h"
 #endif
@@ -201,7 +204,7 @@ private:
 
     void emitLaunchWarning(QString text);
 
-    bool populateDecoderProperties(SDL_Window* window);
+    bool populateDecoderProperties(SDL_Window* window, int frameRate, bool probeMacUltraLowLatency = false);
 
     struct PacingSettings {
         bool effectiveVsync = false;
@@ -226,6 +229,10 @@ private:
     // Replaces the stream's resolution and frame rate with the target
     // display's current mode where the Native options are selected
     void applyNativeStreamMode();
+#if defined(Q_OS_DARWIN) && defined(HAVE_FFMPEG)
+    void qualifyMacUltraLowLatencyVrr();
+    bool invalidateMacUltraLowLatencyVrrIfDisplayChanged();
+#endif
 
     IAudioRenderer* createAudioRenderer(const POPUS_MULTISTREAM_CONFIGURATION opusConfig);
 
@@ -235,8 +242,8 @@ private:
 
     int getAudioRendererCapabilities(int audioConfiguration);
 
-    void getWindowDimensions(int& x, int& y,
-                             int& width, int& height);
+    int getWindowDimensions(int& x, int& y, int& width, int& height);
+    SDL_Window* createStreamWindow(int x, int y, int width, int height, Uint32 flags);
 
     void toggleFullscreen();
 
@@ -481,6 +488,9 @@ private:
     StreamingPreferences* m_Preferences;
     ClientPacingWarning m_ClientPacingWarning;
     PresentationSettings m_PresentationSettings;
+#if defined(Q_OS_DARWIN) && defined(HAVE_FFMPEG)
+    MacDisplayTiming m_MacUltraLowLatencyTarget;
+#endif
     std::unique_ptr<DiagnosticCapture> m_DiagnosticCapture;
     DisplayProbe::StreamSampler m_DisplayProbe;
 #ifdef HAVE_KWIN_SCANOUT_GUARD
