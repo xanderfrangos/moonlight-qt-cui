@@ -1172,6 +1172,7 @@ void FFmpegVideoDecoder::addVideoStats(VIDEO_STATS& src, VIDEO_STATS& dst)
     }
     dst.totalReassemblyTimeUs += src.totalReassemblyTimeUs;
     dst.totalDecodeTimeUs += src.totalDecodeTimeUs;
+    dst.totalDecodeHoldTimeUs += src.totalDecodeHoldTimeUs;
     dst.totalDecodeQueueTimeUs += src.totalDecodeQueueTimeUs;
     dst.totalClientProcessingTimeUs += src.totalClientProcessingTimeUs;
     dst.totalQueuePacingTimeUs += src.totalQueuePacingTimeUs;
@@ -3565,10 +3566,12 @@ void FFmpegVideoDecoder::decoderThreadProc()
                         // Data buffers in the DU are not valid here!
                         DECODE_UNIT du = m_FrameInfoQueue.dequeue();
 
-                        const uint64_t decodeTimeUs = LiGetMicroseconds() - du.enqueueTimeUs;
-                        const uint64_t activeDecodeTimeUs =
-                            decodeTimeUs - (std::min)(decodeTimeUs, decodeHoldUs);
+                        const uint64_t decodeTimeUs = decoderOutputUs >= du.enqueueTimeUs ?
+                            decoderOutputUs - du.enqueueTimeUs : 0;
+                        const uint64_t pacingHoldUs = (std::min)(decodeTimeUs, decodeHoldUs);
+                        const uint64_t activeDecodeTimeUs = decodeTimeUs - pacingHoldUs;
                         m_ActiveWndVideoStats.totalDecodeTimeUs += activeDecodeTimeUs;
+                        m_ActiveWndVideoStats.totalDecodeHoldTimeUs += pacingHoldUs;
                         statsGraphDecodeMs = (float)(activeDecodeTimeUs / 1000.0);
                         if (!m_FrameSubmitTimeQueue.isEmpty() &&
                                 m_FrameSubmitTimeQueue.head() > du.enqueueTimeUs) {
@@ -3807,6 +3810,7 @@ int FFmpegVideoDecoder::submitDecodeUnit(PDECODE_UNIT du)
     m_ActiveWndVideoStats.maxHostProcessingLatency = qMax(m_ActiveWndVideoStats.maxHostProcessingLatency, du->frameHostProcessingLatency);
     m_ActiveWndVideoStats.totalHostProcessingLatency += du->frameHostProcessingLatency;
 
+    m_ActiveWndVideoStats.totalReassemblyTimeUs += du->enqueueTimeUs - du->receiveTimeUs;
     m_ActiveWndVideoStats.receivedFrames++;
     m_ActiveWndVideoStats.totalFrames++;
 
@@ -3880,8 +3884,6 @@ int FFmpegVideoDecoder::submitDecodeUnit(PDECODE_UNIT du)
     else {
         m_Pkt->flags = 0;
     }
-
-    m_ActiveWndVideoStats.totalReassemblyTimeUs += (du->enqueueTimeUs - du->receiveTimeUs);
 
     publishStatsGraphSample(du);
 

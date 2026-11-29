@@ -4,6 +4,7 @@
 #include "ffmpeg-renderers/pacer/vrr/presenttiming.h"
 #include <algorithm>
 #include <cstdio>
+#include <optional>
 #include <string>
 
 // Presentation only: these values never become controller feedback.
@@ -117,5 +118,17 @@ inline std::string formatVrr(const Snapshot& s)
         "Present timing issues (30s): %s\n",
         buffer, pacing, target, timing, coverage, s.smoothingUs / 1000.0, totalMs, present);
     return text;
+}
+// Host processing, half the control RTT, frame receive, decode and the
+// measured client time to Present return. The decode and Present spans
+// already include actual waits. Half of control RTT approximates transit to
+// the first video packet.
+inline std::optional<double> estimateLatencyToPresent(double hostMs, uint32_t rttMs, double receiveMs,
+                                                       double decodeMs, double presentMs)
+{
+    if (hostMs <= 0 || rttMs == 0) {
+        return std::nullopt;
+    }
+    return hostMs + rttMs / 2.0 + receiveMs + decodeMs + presentMs;
 }
 }
