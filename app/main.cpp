@@ -970,6 +970,17 @@ int main(int argc, char *argv[])
         SDL_SetHint("SDL_VIDEO_WAYLAND_MODE_SCALING", "aspect");
     }
 
+#ifdef Q_OS_LINUX
+    // The Gamescope WSI layer uses an XWayland window and forwards Vulkan
+    // presentation to Gamescope. An explicitly selected Qt backend still wins.
+    if (WMUtils::isGamescopeDesktop() && qgetenv("ENABLE_GAMESCOPE_WSI") == "1" &&
+            qgetenv("DISABLE_GAMESCOPE_WSI") != "1" &&
+            !qEnvironmentVariableIsEmpty("GAMESCOPE_WAYLAND_DISPLAY") &&
+            !qEnvironmentVariableIsEmpty("DISPLAY") &&
+            !qEnvironmentVariableIsSet("QT_QPA_PLATFORM")) {
+        qputenv("QT_QPA_PLATFORM", "xcb");
+    }
+#endif
     QGuiApplication app(argc, argv);
 
 #ifdef Q_OS_DARWIN

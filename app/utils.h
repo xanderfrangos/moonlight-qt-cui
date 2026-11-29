@@ -15,6 +15,12 @@ namespace WMUtils {
     bool isRunningWindowManager();
     bool isRunningDesktopEnvironment();
     bool hasDisplayUsableBounds();
+#ifdef Q_OS_LINUX
+    inline bool isGamescopeDesktop() {
+        return qgetenv("XDG_CURRENT_DESKTOP").toLower().split(':').contains("gamescope") ||
+               qgetenv("XDG_SESSION_DESKTOP").toLower() == "gamescope";
+    }
+#endif
     QString getDrmCardOverride();
     bool isGpuSlow();
 }
