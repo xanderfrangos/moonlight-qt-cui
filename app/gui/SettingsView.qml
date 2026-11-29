@@ -730,7 +730,7 @@ Flickable {
                                         inputMethodHints: Qt.ImhDigitsOnly
                                         placeholderText: fpsComboBox.currentIndex >= 0 && fpsComboBox.currentIndex < fpsListModel.count ?
                                                              fpsListModel.get(fpsComboBox.currentIndex).video_fps : ""
-                                        validator: IntValidator{bottom:10; top:fpsComboBox.fpsLimit >= 10 ? fpsComboBox.fpsLimit : 9999}
+                                        validator: IntValidator{bottom:10; top:9999}
                                         focus: true
 
                                         onTextChanged: {
@@ -842,7 +842,6 @@ Flickable {
                             }
 
                             var saved_fps = StreamingPreferences.fps
-                            if (fpsLimit > 0) saved_fps = Math.min(saved_fps, fpsLimit)
                             var found = StreamingPreferences.nativeFps || StreamingPreferences.recommendedFps
                             if (StreamingPreferences.nativeFps) {
                                 currentIndex = 0
@@ -2134,10 +2133,9 @@ Flickable {
                         ToolTip.delay: 1000
                         ToolTip.timeout: 10000
                         ToolTip.visible: InputModeTracker.gamepadActive ? visualFocus : hovered
-                        ToolTip.text: qsTr("On supported systems, saves about 2 frames of presentation latency on average compared with standard VRR.") + "\n\n" +
-                                      qsTr("Uses low-latency presentation on supported Windows 11 systems and SteamOS 3.10 or later in Gaming Mode. Your VRR timing profile still controls Moonlight's adaptive buffer.") + "\n\n" +
-                                      qsTr("Caps a 120 Hz display at 116 FPS when supported. Other setups use five-sixths of the refresh rate and keep their configured buffer.") +
-                                      (fpsComboBox.fpsLimit > 0 ? "\n\n" + qsTr("Current frame rate limit: %1 FPS").arg(fpsComboBox.fpsLimit) : "")
+                        ToolTip.text: qsTr("Ultra Low Latency uses scheduled presentation on supported systems. Latency savings depend on the display, frame rate, and adaptive buffer.") + "\n\n" +
+                                      qsTr("Uses low-latency presentation on supported Windows 11 systems, SteamOS 3.10 or later, and Linux Wayland displays that support scheduled Vulkan presentation. SteamOS Desktop Mode also requires compositor commit timing. Your VRR timing profile still controls Moonlight's adaptive buffer.") + "\n\n" +
+                                      qsTr("The Native and Recommended frame rates use 116 FPS on a 120 Hz display. A frame rate you pick is kept. If low-latency presentation is unavailable, standard VRR and the configured buffer are used.")
                     }
 
                     CheckBox {

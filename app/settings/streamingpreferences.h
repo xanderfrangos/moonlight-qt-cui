@@ -499,7 +499,8 @@ public:
 
     // Rate choices are advisory; toggling VRR never rewrites the saved FPS
     // preference.
-    // A positive fpsLimit (Ultra Low Latency) drops the choices above it.
+    // A positive fpsLimit (Ultra Low Latency) drops the native refresh and
+    // five-sixths presets. A saved rate stays, even above the limit.
     Q_INVOKABLE QVariantList getFpsChoices(const QVariantList& refreshRates, int fpsLimit = 0) const;
     // The same, for a saved FPS other than the global one
     Q_INVOKABLE static QVariantList getFpsChoicesFor(const QVariantList& refreshRates, int savedFps,

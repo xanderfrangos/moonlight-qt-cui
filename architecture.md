@@ -208,22 +208,23 @@ The FPS picker is advisory and independent of the VRR setting. It offers fixed
 remains selectable. Toggling VRR does not rewrite saved FPS;
 `m_StreamConfig.fps` receives the requested preference.
 
-Ultra Low Latency (Nonary `17cf90ed` and `c4bc7097`, in VRR Pacing Mode only)
-limits the request to the near-refresh rate on supported Windows 11
+Ultra Low Latency (Nonary `17cf90ed`, `c4bc7097` and `92b3ef10`, in VRR
+Pacing Mode only) uses scheduled presentation on supported Windows 11
 Composition, SteamOS 3.10 or later Gaming Mode, and desktop Wayland
-surfaces. At 120, 144, and
-288 Hz the native limits are 116, 138, and 264 FPS. Unsupported setups use the
-five-sixths limits (100, 120, and 240 FPS). The picker drops numeric choices
-above the limit across available outputs. Session startup
-(`snapshotPresentationSettings`) probes the actual streaming display before
-negotiation and caps `m_StreamConfig.fps` after the global, PC and app
-settings are resolved, so Native and Recommended are capped too. Turning the
-option off restores the saved FPS, which the cap never rewrites. If the live
-presenter falls back after negotiation, the agreed FPS is retained. The
-selected timing profile sets Moonlight's adaptive buffer allowance on both
-paths. Exact replay can still restore the former zero-buffer policy from
-captured parameters. Unlike Nonary, the fork keeps its Native/Recommended FPS
-settings, so toggling VRR doesn't swap the saved FPS.
+surfaces. The near-refresh rates at 120, 144, and 288 Hz are 116, 138, and
+264 FPS. The picker drops the native refresh and five-sixths presets across
+available outputs and keeps a saved rate, even above the near-refresh rate.
+Session startup (`snapshotPresentationSettings`) probes the actual streaming
+display before negotiation. After the global, PC and app settings are
+resolved, Native streams at the near-refresh rate, which Recommended already
+picks. A chosen number is kept. An unsupported display or system streams
+with standard VRR at the chosen rate and shows a launch warning; there is no
+five-sixths fallback. If the live presenter falls back after negotiation,
+the agreed FPS is retained. The selected timing profile sets Moonlight's
+adaptive buffer allowance on both paths. Exact replay can still restore the
+former zero-buffer policy from captured parameters. Unlike Nonary, the fork
+keeps its Native/Recommended FPS settings and has no custom FPS flag, so
+toggling VRR or Ultra Low Latency doesn't swap the saved FPS.
 
 `snapshotPresentationSettings()` resolves that request for the session:
 
@@ -1764,10 +1765,11 @@ X11/KMSDRM, and Immediate on Gamescope. Gamescope additionally tries Mailbox
 when the dormant SteamOS experiment is enabled, according to exposed surface
 capabilities.
 On Linux, Ultra Low Latency VRR probes a timed Vulkan FIFO swapchain before
-rate negotiation on SteamOS 3.10 or later Gamescope WSI or on desktop Wayland.
+rate negotiation on Gamescope WSI or on desktop Wayland; OS versions do not
+replace the capability probe.
 Desktop Wayland also requires per-surface compositor feedback for frame
 admission. Playback enables scheduled Vulkan presentation when the probe
-succeeds. If qualification fails, negotiation uses the five-sixths cap and
+succeeds. If qualification fails, the stream keeps the chosen rate and
 ordinary renderer policy.
 
 The same timed FIFO presenter can be requested independently for experiments

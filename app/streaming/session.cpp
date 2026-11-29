@@ -883,7 +883,8 @@ Session::PacingSettings Session::resolvePacingSettings(SDL_Window* window, bool 
 void Session::snapshotPresentationSettings(SDL_Window* window)
 {
     // Ultra Low Latency caps the stream below the display maximum before
-    // VRR checks its headroom. The cap holds for the whole session.
+    // VRR checks its headroom. Native streams at the near-refresh rate, like
+    // Recommended does. A chosen number is kept, even above it.
     m_PresentationSettings.ultraLowLatencyVrr = false;
     const bool requestedVrr = m_Preferences->enableVrr && !m_Preferences->timestampPacing();
     int ullRefreshRate = 0;
@@ -891,16 +892,16 @@ void Session::snapshotPresentationSettings(SDL_Window* window)
             StreamUtils::tryGetDisplayRefreshRate(window, ullRefreshRate)) {
         m_PresentationSettings.ultraLowLatencyVrr =
             StreamUtils::supportsUltraLowLatencyVrr(window, ullRefreshRate, m_Preferences->enableHdr);
-        const int limit = VrrRatePolicy::ultraLowLatencyMaxFps(
+        const int nearRefresh = VrrRatePolicy::ultraLowLatencyMaxFps(
             ullRefreshRate, m_PresentationSettings.ultraLowLatencyVrr);
-        if (limit > 0) {
-            const int requestedFps = m_StreamConfig.fps;
-            m_StreamConfig.fps = std::min(m_StreamConfig.fps, limit);
-            SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
-                        "Ultra Low Latency VRR: %s, requested %d FPS, cap %d FPS, streaming at %d FPS",
-                        m_PresentationSettings.ultraLowLatencyVrr ? "native presenter qualified" : "five-sixths fallback",
-                        requestedFps, limit, m_StreamConfig.fps);
+        if (m_Preferences->nativeFps && nearRefresh > 0) {
+            m_StreamConfig.fps = std::min(m_StreamConfig.fps, nearRefresh);
         }
+        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
+                    "Ultra Low Latency VRR: %s, streaming at %d FPS",
+                    m_PresentationSettings.ultraLowLatencyVrr ? "native presenter qualified" :
+                                                                "native presenter unavailable",
+                    m_StreamConfig.fps);
     }
 
     const PacingSettings pacing = resolvePacingSettings(window, true);
@@ -1457,6 +1458,30 @@ bool Session::validateLaunch(SDL_Window* testWindow)
     if (!m_Computer->isSupportedServerVersion) {
         emit displayLaunchError(tr("The version of GeForce Experience on %1 is not supported by this build of Moonlight. You must update Moonlight to stream from %1.").arg(m_Computer->name));
         return false;
+    }
+
+    if (m_Preferences->enableVrr && !m_Preferences->timestampPacing() && m_Preferences->effectiveVsync() &&
+            m_Preferences->ultraLowLatencyVrr && !m_PresentationSettings.ultraLowLatencyVrr) {
+#if defined(Q_OS_WIN)
+        emitLaunchWarning(tr("Ultra Low Latency VRR is not supported on this display or system. Upgrade to Windows 11 or later if needed; a supported GPU and driver are also required. Low-latency presentation will not be used."));
+#elif defined(Q_OS_LINUX)
+        if (StreamUtils::isSteamOS()) {
+            if (qgetenv("XDG_CURRENT_DESKTOP").toLower().split(':').contains("gamescope")) {
+                emitLaunchWarning(tr("Ultra Low Latency VRR is not supported on this display or system. Upgrade to SteamOS 3.10 or later if needed; a supported GPU and driver are also required. Low-latency presentation will not be used."));
+            }
+            else {
+                emitLaunchWarning(tr("Ultra Low Latency VRR is not supported on this display or system. Upgrade to SteamOS 3.10 or later if needed. Desktop Mode also requires Wayland, a compatible Vulkan driver, and compositor commit timing enabled in the desktop session. Low-latency presentation will not be used."));
+            }
+        }
+        else if (qgetenv("XDG_CURRENT_DESKTOP").toLower().split(':').contains("kde")) {
+            emitLaunchWarning(tr("Ultra Low Latency VRR is not supported on this display or system. KDE Plasma 6.8 or newer and a compatible Vulkan driver are recommended. Desktop commit timing must also be enabled. Low-latency presentation will not be used."));
+        }
+        else {
+            emitLaunchWarning(tr("Ultra Low Latency VRR is not supported on this display or system. A Wayland compositor, GPU, and driver that support scheduled Vulkan presentation are required. Low-latency presentation will not be used."));
+        }
+#else
+        emitLaunchWarning(tr("Ultra Low Latency VRR is not supported on this display or system. Low-latency presentation will not be used."));
+#endif
     }
 
     if (m_Preferences->absoluteMouseMode && !m_App.isAppCollectorGame) {
