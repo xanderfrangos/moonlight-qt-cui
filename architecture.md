@@ -1788,9 +1788,9 @@ route. Plasma Wayland with Mesa requires the FIFO and commit-timing protocols.
 KWin 6.8.2 requires `KWIN_WAYLAND_SUPPORT_COMMIT_TIMING_V1=1` in the compositor
 environment. The extension and surface features are queried at runtime.
 The Flatpak pins the same Vulkan headers as its libplacebo build and checks
-the shipped renderer for scheduled FIFO. Its x86-64 launcher tests whether the
-host Gamescope layer loads inside the sandbox. A successful probe puts
-Moonlight's manifest ahead of runtime extensions so Vulkan uses the host layer.
+the shipped renderer for scheduled FIFO. On SteamOS 3.10.x its x86-64 launcher
+tests whether the host Gamescope layer loads inside the sandbox. A successful
+probe puts Moonlight's manifest ahead of runtime extensions so Vulkan uses the host layer.
 If the layer needs the host C++ runtime and the retry succeeds, the launcher
 preloads that library for Moonlight. An explicit implicit-layer search path
 takes precedence.
