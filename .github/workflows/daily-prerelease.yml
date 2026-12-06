@@ -1,4 +1,4 @@
-name: Daily Windows, macOS and Linux prerelease
+name: Daily Windows and Linux prerelease
 on:
   schedule:
     - cron: '47 6 * * *'
@@ -59,11 +59,10 @@ jobs:
   windows:
     needs: prepare
     if: needs.prepare.outputs.should_release == 'true'
-    uses: ./.github/workflows/build-win-mac.yml
+    uses: ./.github/workflows/build-windows.yml
     with:
       ci_version: ${{ needs.prepare.outputs.ci_version }}
       source_ref: ${{ needs.prepare.outputs.source_sha }}
-      build_macos: true
   linux:
     needs: prepare
     if: needs.prepare.outputs.should_release == 'true'
@@ -100,10 +99,6 @@ jobs:
           path: release-assets
       - uses: actions/download-artifact@v6
         with:
-          name: Moonlight-macOS-${{ needs.prepare.outputs.ci_version }}
-          path: release-assets
-      - uses: actions/download-artifact@v6
-        with:
           name: Moonlight-LinuxAppImage-${{ needs.prepare.outputs.ci_version }}
           path: release-assets
       - uses: actions/download-artifact@v6
@@ -124,7 +119,7 @@ jobs:
           current = module.next_version(subprocess.check_output(['git', 'tag', '--list'], text=True).splitlines())
           assert current == os.environ['CI_VERSION'], 'Tag history changed while building; rerun from scratch'
           assets = Path('release-assets')
-          expected = {f'MoonlightSetup-{current}.exe', f'MoonlightPortable-x64-{current}.zip', f'Moonlight-{current}.dmg', f'Moonlight-{current}-x86_64.AppImage', f'Moonlight-{current}-x86_64.flatpak'}
+          expected = {f'MoonlightSetup-{current}.exe', f'MoonlightPortable-x64-{current}.zip', f'Moonlight-{current}-x86_64.AppImage', f'Moonlight-{current}-x86_64.flatpak'}
           assert {p.name for p in assets.iterdir()} == expected, 'Unexpected or missing assets'
           assert all(p.is_file() and p.stat().st_size > 0 for p in assets.iterdir())
           PY

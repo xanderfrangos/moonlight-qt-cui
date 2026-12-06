@@ -1,7 +1,7 @@
 # Daily Windows prereleases (inactive)
 
 This lane builds unsigned Windows x64 portable and x64/ARM64 Burn installer
-packages at 06:47 UTC. It reuses `build-win-mac.yml` with macOS disabled. All
+packages at 06:47 UTC. It reuses `build-windows.yml`. All
 existing Windows application builds, VRR tests, DualSense tests, diagnostic ZIP
 checks, packaged replay smoke tests, exact replay fixtures, and packaging must
 succeed before publishing. Daily gates additionally check both PE and MSI

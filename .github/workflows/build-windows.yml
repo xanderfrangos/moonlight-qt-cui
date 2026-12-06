@@ -1,5 +1,5 @@
 ---
-name: Build - Windows and macOS
+name: Build - Windows
 permissions:
   contents: read
 
@@ -14,10 +14,6 @@ on:
         required: false
         type: string
         default: ""
-      build_macos:
-        required: false
-        type: boolean
-        default: true
   workflow_dispatch:
     inputs:
       ci_version:
@@ -29,11 +25,6 @@ on:
         required: false
         type: string
         default: ""
-      build_macos:
-        description: Include the macOS build
-        required: false
-        type: boolean
-        default: true
 
 jobs:
   build:
@@ -42,14 +33,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.build_macos && '["windows-2025", "macos-26"]' || '["windows-2025"]') }}
-        qt_version: ['6.12.1', '6.11.3']
-        exclude:
-          # Windows builds with Qt 6.12, macOS with 6.11
-          - os: windows-2025
-            qt_version: 6.11.3
-          - os: macos-26
-            qt_version: 6.12.1
+        os: ['windows-2025']
+        qt_version: ['6.12.1']
 
     runs-on: ${{ matrix.os }}
 
@@ -79,7 +64,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "VRR Windows version would not upgrade daily installs" }
 
       - name: Test Windows package product version representation
-        if: runner.os == 'Windows'
         timeout-minutes: 2
         shell: pwsh
         run: |
@@ -87,27 +71,19 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Windows MSI product version regression tests failed: $LASTEXITCODE" }
 
       - name: Download dependencies (Windows)
-        if: runner.os == 'Windows'
         run: powershell ./setup-deps.ps1
-
-      - name: Install create-dmg (macOS)
-        if: runner.os == 'macOS'
-        run: |
-          brew install node
-          npm install --global create-dmg
 
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
           cache: true
-          set-env: ${{ runner.os != 'Windows' }}
-          add-tools-to-path: ${{ runner.os != 'Windows' }}
-          tools: ${{ runner.os == 'Windows' && 'tools_qtcreator_gui' || '' }}
+          set-env: false
+          add-tools-to-path: false
+          tools: 'tools_qtcreator_gui'
           version: ${{ matrix.qt_version }}
           aqtsource: 'git+https://github.com/miurahr/aqtinstall.git@073e34d7c2ab4ae6961ed7cca690b3abd5ba5a7e'
 
       - name: Install Qt ARM64 (Windows)
-        if: runner.os == 'Windows'
         uses: jurplel/install-qt-action@v4
         with:
           cache: true
@@ -117,7 +93,6 @@ jobs:
           version: ${{ matrix.qt_version }}
 
       - name: Build x64 binaries (Windows)
-        if: runner.os == 'Windows'
         shell: cmd
         run: |
           set "PATH=%QT_PATH%;%PATH%"
@@ -126,7 +101,6 @@ jobs:
           QT_PATH: ${{ github.workspace }}\..\Qt\${{ matrix.qt_version }}\msvc2022_64\bin
 
       - name: Build VRR diagnostics (Windows x64)
-        if: runner.os == 'Windows'
         shell: cmd
         run: |
           call scripts\find-vswhere.bat
@@ -145,7 +119,7 @@ jobs:
 
       - name: Test nightly updater (Windows x64)
         timeout-minutes: 5
-        if: runner.os == 'Windows' && contains(inputs.ci_version, '-daily.')
+        if: contains(inputs.ci_version, '-daily.')
         shell: pwsh
         env:
           QT_PATH: ${{ github.workspace }}\..\Qt\${{ matrix.qt_version }}\msvc2022_64\bin
@@ -157,7 +131,6 @@ jobs:
 
       - name: Test adaptive buffer with virtual streams (Windows x64)
         timeout-minutes: 2
-        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $deploy = (Resolve-Path build/deploy-x64-release).Path
@@ -168,7 +141,6 @@ jobs:
 
       - name: Test VRR diagnostics (Windows x64)
         timeout-minutes: 10
-        if: runner.os == 'Windows'
         shell: pwsh
         env:
           QT_PATH: ${{ github.workspace }}\..\Qt\${{ matrix.qt_version }}\msvc2022_64\bin
@@ -186,7 +158,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Diagnostic export ZIP validation failed" }
 
       - name: Retain trace regression evidence
-        if: always() && runner.os == 'Windows'
+        if: always()
         uses: actions/upload-artifact@v6
         with:
           name: VRR-trace-contracts-${{ matrix.os }}-${{ matrix.qt_version }}
@@ -195,7 +167,6 @@ jobs:
           retention-days: 14
 
       - name: Test integrated settings and handshake fixes (Windows x64)
-        if: runner.os == 'Windows'
         timeout-minutes: 5
         shell: pwsh
         env:
@@ -222,7 +193,6 @@ jobs:
 
       - name: Test DualSense haptics (Windows x64)
         timeout-minutes: 2
-        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $deploy = (Resolve-Path build/deploy-x64-release).Path
@@ -232,7 +202,6 @@ jobs:
 
       - name: Test PyroWave packet handling (Windows x64)
         timeout-minutes: 2
-        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           foreach ($path in @(
@@ -248,7 +217,7 @@ jobs:
         timeout-minutes: 2
         # Runs whenever its binary was built, so an earlier test step's failure (the VRR trace
         # contracts, for example) does not leave this suite unrun and the job's result silent on it.
-        if: always() && runner.os == 'Windows' && hashFiles('build/tests-vrr/steamcontroller/release/tst_steamcontroller.exe') != ''
+        if: always() && hashFiles('build/tests-vrr/steamcontroller/release/tst_steamcontroller.exe') != ''
         shell: pwsh
         run: |
           $deploy = (Resolve-Path build/deploy-x64-release).Path
@@ -257,7 +226,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Steam Controller driver tests failed: $LASTEXITCODE" }
 
       - name: Stage and smoke-test VRR replay (Windows x64)
-        if: runner.os == 'Windows'
         timeout-minutes: 2
         shell: pwsh
         env:
@@ -273,7 +241,6 @@ jobs:
           Get-Content build/vrrreplay-help.txt
 
       - name: Verify exact replay of production captures (Windows x64)
-        if: runner.os == 'Windows'
         timeout-minutes: 5
         shell: pwsh
         env:
@@ -290,7 +257,6 @@ jobs:
           }
 
       - name: Recreate Windows portable ZIP with diagnostics
-        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $deploy = (Resolve-Path build/deploy-x64-release).Path
@@ -301,7 +267,6 @@ jobs:
             -DestinationPath "build/installer-x64-release/MoonlightPortable-x64-$env:CI_VERSION.zip"
 
       - name: Build ARM64 binaries (Windows)
-        if: runner.os == 'Windows'
         shell: cmd
         run: |
           set "PATH=%QT_PATH%;%PATH%"
@@ -309,62 +274,13 @@ jobs:
         env:
           QT_PATH: ${{ github.workspace }}\..\Qt\${{ matrix.qt_version }}\msvc2022_arm64\bin
 
-      - name: Test macOS bundle integrity and unsigned publisher policy
-        if: runner.os == 'macOS'
-        timeout-minutes: 2
-        shell: bash
-        run: python3 -B -m unittest discover -s scripts/tests -p test_macos_bundle_signature.py -v
-
       - name: Build Package
         shell: pwsh
         run: |
-          if ($Env:RUNNER_OS -eq "Windows") {
-            cmd /c scripts\generate-bundle.bat Release
-          } else {
-            bash scripts/generate-dmg.sh Release
-          }
+          cmd /c scripts\generate-bundle.bat Release
           if ($LASTEXITCODE -ne 0) { throw "Package build failed: $LASTEXITCODE" }
 
-      - name: Test nightly updater and macOS display timing
-        if: runner.os == 'macOS' && contains(inputs.ci_version, '-daily.')
-        timeout-minutes: 10
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p build/nightly-tests-updates build/nightly-tests-timing
-          (cd build/nightly-tests-updates && qmake ../../tests/updates/updates.pro CONFIG+=release && make -j2 && ./tst_autoupdatechecker)
-          (cd build/nightly-tests-timing && qmake ../../tests/vrr/macdisplaytiming.pro CONFIG+=release && make -j2 && ./tst_macdisplaytiming)
-
-      - name: Verify nightly universal macOS DMG
-        if: runner.os == 'macOS' && contains(inputs.ci_version, '-daily.')
-        timeout-minutes: 5
-        shell: bash
-        run: |
-          set -euo pipefail
-          dmg="build/installer-Release/Moonlight-$CI_VERSION.dmg"
-          test -s "$dmg"
-          mount="$RUNNER_TEMP/nightly-dmg-verification"
-          mkdir -p "$mount"
-          hdiutil attach "$dmg" -readonly -nobrowse -mountpoint "$mount"
-          trap 'hdiutil detach "$mount"' EXIT
-          app="$mount/Moonlight.app"
-          test -d "$app"
-          codesign --verify --deep --strict "$app"
-          lipo "$app/Contents/MacOS/Moonlight" -verify_arch x86_64 arm64
-          version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")
-          test "$version" = "$(cat app/version.txt)"
-          bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Contents/Info.plist")
-          identity=$(/usr/libexec/PlistBuddy -c 'Print :MoonlightNightlyVersion' "$app/Contents/Info.plist")
-          source=$(/usr/libexec/PlistBuddy -c 'Print :MoonlightSourceCommit' "$app/Contents/Info.plist")
-          test "$bundle" = "6.2.${CI_VERSION##*-daily.}"
-          test "$identity" = "$CI_VERSION"
-          test "$source" = "$(git rev-parse HEAD)"
-          test -z "${SIGNING_IDENTITY:-}"
-          test -z "${NOTARY_KEYCHAIN_PROFILE:-}"
-          echo 'Universal x86_64/arm64 DMG identity verified; no Developer ID signing or notarization requested.'
-
       - name: Stage Windows installer bundle
-        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $ci = $Env:CI_VERSION
@@ -389,7 +305,7 @@ jobs:
           Copy-Item $bundle "build/installer-x64-release/MoonlightSetup-$ci.exe"
 
       - name: Recheck VRR version ordering after Windows packaging
-        if: runner.os == 'Windows' && contains(inputs.ci_version, '-vrr')
+        if: contains(inputs.ci_version, '-vrr')
         shell: pwsh
         run: |
           git fetch origin --tags
@@ -399,7 +315,6 @@ jobs:
 
       - name: Upload Windows release packages
         uses: actions/upload-artifact@v6
-        if: runner.os == 'Windows'
         with:
           name: Moonlight-Windows-Release-${{ env.CI_VERSION }}
           path: |
@@ -410,7 +325,6 @@ jobs:
 
       - name: Upload Binaries (Windows x64)
         uses: actions/upload-artifact@v6
-        if: runner.os == 'Windows'
         with:
           name: Moonlight-${{ runner.os }}-x64-${{ env.CI_VERSION }}
           path: build/deploy-x64-release/*
@@ -418,26 +332,14 @@ jobs:
 
       - name: Upload Binaries (Windows arm64)
         uses: actions/upload-artifact@v6
-        if: runner.os == 'Windows'
         with:
           name: Moonlight-${{ runner.os }}-arm64-${{ env.CI_VERSION }}
           path: build/deploy-arm64-release/*
-          if-no-files-found: error
-
-      - name: Upload Binaries (macOS)
-        uses: actions/upload-artifact@v6
-        if: runner.os == 'macOS'
-        with:
-          name: Moonlight-${{ runner.os }}-${{ env.CI_VERSION }}
-          path: build/installer-Release/*.dmg
-          compression-level: 0
           if-no-files-found: error
 
       - name: Upload Symbols
         uses: actions/upload-artifact@v6
         with:
           name: zDevDbgSyms-${{ runner.os }}-${{ env.CI_VERSION }}
-          path: |
-            build/installer-*/*.dsym/*
-            build/symbols-*/*.pdb
+          path: build/symbols-*/*.pdb
           if-no-files-found: error

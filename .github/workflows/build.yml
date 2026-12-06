@@ -71,14 +71,8 @@ jobs:
     with:
       ci_version: ${{ needs.setup.outputs.ci_version }}
 
-  build-steamlink:
+  build-windows:
     needs: setup
-    uses: ./.github/workflows/build-steamlink.yml
-    with:
-      ci_version: ${{ needs.setup.outputs.ci_version }}
-
-  build-windows-macos:
-    needs: setup
-    uses: ./.github/workflows/build-win-mac.yml
+    uses: ./.github/workflows/build-windows.yml
     with:
       ci_version: ${{ needs.setup.outputs.ci_version }}

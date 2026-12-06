@@ -7,12 +7,6 @@ on:
     branches:
       - 'release/**'
   workflow_dispatch:
-    inputs:
-      build_macos:
-        description: Include the macOS build
-        required: false
-        type: boolean
-        default: true
 
 jobs:
   setup:
@@ -36,12 +30,11 @@ jobs:
           echo "Building version $version"
           echo "ci_version=$version" >> "$GITHUB_OUTPUT"
 
-  windows-macos:
+  windows:
     needs: setup
-    uses: ./.github/workflows/build-win-mac.yml
+    uses: ./.github/workflows/build-windows.yml
     with:
       ci_version: ${{ needs.setup.outputs.ci_version }}
-      build_macos: ${{ github.event_name != 'workflow_dispatch' || inputs.build_macos }}
 
   appimage:
     needs: setup
