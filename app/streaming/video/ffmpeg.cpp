@@ -1242,11 +1242,12 @@ void FFmpegVideoDecoder::publishStatsGraphSample(PDECODE_UNIT du)
     }
     m_StatsGraphCounters.reassembly.add(reassemblyMs);
 
-    // Already updated for this frame by the caller
-    m_StatsGraphCounters.incomingSmoothnessValid = m_ActiveWndVideoStats.incomingTimingValid;
-    if (m_ActiveWndVideoStats.incomingTimingValid) {
-        m_StatsGraphCounters.incomingSmoothness = (float)IncomingFrameTiming::smoothnessPercent(
-                m_ActiveWndVideoStats.incomingTimingVarianceTicksSquared);
+    // Already updated for this frame by the caller. Graph the same rolling
+    // score the stats overlay prints.
+    const auto incoming = m_IncomingFrameTiming.score();
+    m_StatsGraphCounters.incomingSmoothnessValid = incoming.has_value();
+    if (incoming) {
+        m_StatsGraphCounters.incomingSmoothness = (float)*incoming;
     }
 }
 
