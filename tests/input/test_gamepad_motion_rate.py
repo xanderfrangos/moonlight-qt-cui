@@ -60,6 +60,20 @@ int SDL_GameControllerSetSensorEnabled(SDL_GameController* c, int type, int on) 
     c->enabled[type] = on;
     return 0;
 }
+constexpr int SDL_LOG_CATEGORY_APPLICATION = 0;
+void SDL_LogWarn(int, const char*, ...) {}
+// Stands in for SENSOR_REPORT_RATE_LIMIT_HZ; zero means the variable is unset.
+uint16_t rateLimitHz = 0;
+namespace Utils {
+template <typename T>
+bool getEnvironmentVariableOverride(const char*, T* value) {
+    if (rateLimitHz == 0) {
+        return false;
+    }
+    *value = rateLimitHz;
+    return true;
+}
+}
 struct Motion { uint8_t controller, type; float x; };
 std::vector<Motion> sent;
 int LiSendControllerMotionEvent(uint8_t controller, uint8_t type, float x, float, float) {
@@ -117,6 +131,26 @@ int main() {
                       "another controller is untouched", rate, sensor);
             }
         }
+    }
+    {
+        // SENSOR_REPORT_RATE_LIMIT_HZ=250 turns a 1000 Hz request into a 4 ms period.
+        rateLimitHz = 250;
+        SdlInputHandler handler;
+        SDL_GameController controller;
+        auto& state = handler.m_GamepadState[0];
+        state.controller = &controller;
+        state.index = 0;
+        state.jsId = 7;
+        state.lastGyroEventTime = 10000;
+        sent.clear();
+        handler.setMotionEventState(0, SDL_SENSOR_GYRO, 1000);
+        SDL_ControllerSensorEvent event {10003, 7, SDL_SENSOR_GYRO, {1, 2, 3}};
+        handler.handleControllerSensorEvent(&event);
+        check(sent.empty(), "environment limit holds samples to its slower rate", 1000, SDL_SENSOR_GYRO);
+        event.timestamp = 10004;
+        handler.handleControllerSensorEvent(&event);
+        check(sent.size() == 1, "environment limit forwards at its own interval", 1000, SDL_SENSOR_GYRO);
+        rateLimitHz = 0;
     }
     std::printf("%d checks, %d failures\n", checks, failures);
     return failures != 0;
