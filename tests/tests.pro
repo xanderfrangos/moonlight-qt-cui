@@ -16,6 +16,8 @@ contains(CONFIG, tests) {
     SUBDIRS += steamcontroller
     SUBDIRS += pyrowave
     win32: SUBDIRS += rendering
+    makoScaler.file = $$PWD/rendering/makoscaler.pro
+    win32: SUBDIRS += makoScaler
     toleranceInput.file = $$PWD/input/tolerance.pro
     SUBDIRS += toleranceInput
     gamepadStickMerge.file = $$PWD/input/gamepadstickmerge.pro

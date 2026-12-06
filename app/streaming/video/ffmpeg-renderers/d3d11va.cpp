@@ -6,6 +6,7 @@
 #include "d3d11fencewait.h"
 #include "d3d11fsr1.h"
 #include "d3d11ls1.h"
+#include "d3d11makoscaler.h"
 #include "dxutil.h"
 #include "path.h"
 #include "utils.h"
@@ -2795,7 +2796,7 @@ int D3D11VARenderer::getVideoOptions()
 
     // Error diffusion is libplacebo's alone
     return VIDEO_OPTION_DOWNSCALING_FILTER | VIDEO_OPTION_FSR1 |
-           (ls1Available ? VIDEO_OPTION_LS1 : 0) |
+           VIDEO_OPTION_MAKO_SCALER | (ls1Available ? VIDEO_OPTION_LS1 : 0) |
            VIDEO_OPTION_DITHERING | VIDEO_OPTION_DEBANDING;
 }
 
@@ -4672,7 +4673,8 @@ bool D3D11VARenderer::setupRenderingResources()
     refreshDitherState();
 
     // Upscalers are quality options, so a failure keeps ordinary scaling. The
-    // settings make them exclusive; LS1 wins if both are set, as on Linux.
+    // settings make them exclusive; if several are set, LS1 wins, then FSR1,
+    // as on Linux.
     // When dithering, keep 8-bit streams at 10 bits through the upscaler too.
     // Otherwise the color conversion would be rounded into an 8-bit
     // intermediate, and the bands it creates there can't be dithered away later.
@@ -4712,6 +4714,19 @@ bool D3D11VARenderer::setupRenderingResources()
         else {
             SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,
                         "FSR1 shader initialization failed; using standard D3D11 scaling");
+        }
+    }
+    else if (m_DecoderParams.makoUpscaling) {
+        auto mako = std::make_unique<D3D11MakoScaler>();
+        if (mako->initialize(m_RenderDevice.Get(), tenBit, m_DecoderParams.makoSharpness)) {
+            SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
+                        "MAKO Scaler upscaling enabled for the D3D11 renderer (sharpness %d/100)",
+                        m_DecoderParams.makoSharpness);
+            m_Upscaler = std::move(mako);
+        }
+        else {
+            SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,
+                        "MAKO Scaler shader initialization failed; using standard D3D11 scaling");
         }
     }
 

@@ -223,6 +223,8 @@ private:
     const pl_hook* m_Fsr1HdrHook = nullptr;
     std::unique_ptr<Ls1VulkanHook> m_Ls1Hook;
     const pl_hook* m_Ls1HookPtr = nullptr;
+    // Serves SDR and PQ frames alike
+    const pl_hook* m_MakoHook = nullptr;
 #endif
     // Blue noise grain ahead of libplacebo's dithering, which still runs
     // unchanged after it. See dithergrainhook.h.

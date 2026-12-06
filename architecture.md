@@ -2138,7 +2138,7 @@ filter lobes; vertical filtering restores the transfer function and performs fin
 dithering/grain inside the letterbox rectangle. An unchanged axis is copied.
 The full viewport is restored before overlays. Filter/source resources are
 reconfigured on frame-format changes or window resize; allocation failure falls
-back to the existing bilinear draw. FSR1/LS1 remain enlargement-only and can be
+back to the existing bilinear draw. FSR1/LS1/MAKO Scaler remain enlargement-only and can be
 enabled alongside the downscaling preference.
 
 Validation: shaders compile with FXC; the incremental Windows release builds.
@@ -2309,6 +2309,53 @@ the output was complete, left the letterbox untouched, stayed close to the
 bilinear reference with steeper edges, and reconfigured cleanly. That doesn't
 establish visual quality, and GPU cost hasn't been measured on a live stream.
 
+MAKO Scaler on Windows D3D11 and Linux Vulkan (2026-12-06, a port of MAKO's
+GPL-3.0-or-later `engine/mako-render/src/shaders/spatial_scaling.comp`): the
+opt-in `makoupscaling` setting and its `makosharpness` (0-100 for MAKO's
+0.0-1.0, default 80) select MAKO's open scaler. In one output-resolution pass
+it draws a sharpened cubic (tension 0.8) clamped to the 2x2 source range under
+each pixel, blends toward bilinear as local contrast rises to limit ringing,
+and adds a sharpening term bounded by that contrast. It needs no third-party
+file.
+- **D3D11:** `D3D11MakoScaler` (`d3d11makoscaler.cpp`) derives from
+  `D3D11Upscaler`. One pixel shader (`d3d11_mako_scaler_pixel.hlsl`, plain and
+  dither `.fxc`, constants at b2) reads the stream-sized RGB intermediate and
+  writes straight into the letterbox rectangle, so dithering and blue noise
+  grain happen in that pass.
+- **Vulkan:** `shaders/enhancer/MAKO/MakoScaler.glsl` is an mpv-style user
+  shader at `MAIN`, libplacebo's resizable RGB stage. The renderer substitutes
+  the sharpness for `#define SHARPNESS 0.80` when the stream starts. Libplacebo
+  debands before it and dithers after it. The setting selects the Vulkan
+  frontend on Linux only, as FSR1 does.
+- **HDR:** like MAKO, both versions work on the stream's encoding, so SDR and
+  PQ frames use the same shader, with no gamma conversion around it.
+- **Departures from MAKO:** MAKO folds the two inner cubic taps of each axis
+  into one bilinear sample, which GPUs place to only 1/256 of a texel.
+  Sharpening amplified that error past an 8-bit step at some ratios (0.005 at
+  2.5x in the test), so both versions load all 16 taps. Second, when an output
+  pixel sits exactly on a source texel, the 2x2 neighborhood switches to the
+  next pair of rows or columns. GPU rounding can land just short and pick the
+  earlier pair, which changed a whole row by up to 0.12 at sharpness 80 in the
+  test. Both versions snap a position within 1/256 of a texel onto it. MAKO's
+  own output at those pixels depends on how the GPU divides.
+- **Selection:** FSR1, LS1 and MAKO Scaler exclude each other in Settings and
+  in the gamepad menu. If several are set, LS1 wins, then FSR1. All three only
+  enlarge. `SystemProperties.supportsMakoUpscaling` is true on Windows and on
+  Linux builds with libplacebo Vulkan; renderers advertise it with
+  `VIDEO_OPTION_MAKO_SCALER`.
+
+`tests/rendering/tst_d3d11makoscaler.cpp` (`makoscaler.pro`, Windows only)
+compares the production D3D11 pass on WARP (8- and 10-bit intermediates;
+plain, dithered and PQ-dithered output) and the production libplacebo shader on
+the local Vulkan GPU against a double-precision CPU port of MAKO. Its 516 cases
+cover six size pairs, including exact-texel rows and columns, three patterns
+and four sharpness values. The largest differences were 0.000001 for D3D11 and
+0.0016 for libplacebo, whose intermediates are half floats; dithered output is
+within one step. It also checks the letterbox, the restored viewport, opaque
+alpha and when the scaler activates. Not established: visual quality or GPU
+cost on a live stream, and a Linux build (the libplacebo shader has only run
+from this Windows test).
+
 On successful `LiStartConnection()`, the session records the connection start
 time. `Session::exec()` owns the SDL event loop while streaming, so it raises
 the stream window once two seconds have elapsed there; a QML timer would not
@@ -2337,7 +2384,7 @@ the submodule.
 ### Changing settings during a stream (2026-10-24)
 
 The gamepad menu's Advanced > Change Settings pages change V-Sync, VRR Pacing
-Mode, timestamp pacing, bitrate, the downscaling filter, FSR1/LS1 and their
+Mode, timestamp pacing, bitrate, the downscaling filter, FSR1/LS1/MAKO Scaler and their
 sharpening, dithering, blue noise grain and debanding. They are the one place
 the presentation snapshot changes after launch. Each change is written to the
 session's preferences object and saved by
@@ -2364,7 +2411,7 @@ PC's copy, so a native stream mode no longer replaces the PC's bitrate.
 Rows are shown only where they take effect: renderers report the decoder
 parameters they apply through `IFFmpegRenderer::getVideoOptions()` (D3D11VA and
 libplacebo today), the downscaling filter needs a stream drawn smaller than it
-decodes, FSR1/LS1 one drawn larger (LS1 not under host HDR), and VRR Pacing Mode
+decodes, FSR1/LS1/MAKO Scaler one drawn larger (LS1 not under host HDR), and VRR Pacing Mode
 needs `canUseVrr()` on the current display. An upscaler that is on stays listed
 so it can be turned off. These pages anchor the card at `OverlayAnchorLeft` and
 leave `OverlayMenuBackground` off, so the stream is undimmed; the first pages

@@ -270,6 +270,8 @@ private:
         GamepadMenuFsr1Sharpness,
         GamepadMenuLs1,
         GamepadMenuLs1Sharpness,
+        GamepadMenuMako,
+        GamepadMenuMakoSharpness,
         GamepadMenuDithering,
         GamepadMenuDitherGrain,
         GamepadMenuDeband,
@@ -370,6 +372,8 @@ private:
                        double fsr1RcasSharpness = 20.0,
                        bool ls1Upscaling = false,
                        int ls1Sharpness = 0,
+                       bool makoUpscaling = false,
+                       int makoSharpness = 80,
                        int downscalingFilter = StreamingPreferences::DF_BILINEAR,
                        int vrrDisplayRefreshHz = 0,
                        bool* effectiveVrr = nullptr, bool smoothVrrFrameTiming = true,
@@ -458,6 +462,8 @@ private:
         double fsr1RcasSharpness = 20.0;
         bool ls1Upscaling = false;
         int ls1Sharpness = 0;
+        bool makoUpscaling = false;
+        int makoSharpness = 80;
         int refreshRate = 0;
         StreamingPreferences::WindowMode effectiveWindowMode = StreamingPreferences::WM_WINDOWED;
         StreamingPreferences::VideoDecoderSelection decoderSelection = StreamingPreferences::VDS_AUTO;

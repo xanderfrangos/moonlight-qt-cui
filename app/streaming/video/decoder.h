@@ -143,12 +143,16 @@ typedef struct _DECODER_PARAMETERS {
     // StreamingPreferences::DebandMode. libplacebo implements this, and the
     // D3D11VA renderer has a port of its shader.
     int debandMode = 0;
-    // FSR1 and LS1 in the D3D11 and Linux Vulkan renderers; ignored by others.
+    // FSR1, LS1 and MAKO Scaler in the D3D11 and Linux Vulkan renderers;
+    // ignored by others.
     bool fsr1Upscaling = false;
     int downscalingFilter = StreamingPreferences::DF_BILINEAR;
     double fsr1RcasSharpness = 20.0;
     bool ls1Upscaling = false;
     int ls1Sharpness = 0;
+    bool makoUpscaling = false;
+    // 0-100, MAKO's 0.0-1.0 sharpness
+    int makoSharpness = 80;
     // Strictly obtained during Session initialization. A value of zero means
     // the session was not qualified for VRR; Pacer must not substitute a
     // legacy 60 Hz fallback when this path is requested.
@@ -165,6 +169,7 @@ typedef struct _DECODER_PARAMETERS {
 // The High Quality and Highest Quality dithering kernels
 #define VIDEO_OPTION_ERROR_DIFFUSION 0x10
 #define VIDEO_OPTION_DEBANDING 0x20
+#define VIDEO_OPTION_MAKO_SCALER 0x40
 
 #define WINDOW_STATE_CHANGE_SIZE 0x01
 #define WINDOW_STATE_CHANGE_DISPLAY 0x02

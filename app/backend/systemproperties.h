@@ -29,6 +29,7 @@ public:
     Q_PROPERTY(bool libplaceboRequiresForcedVulkan MEMBER libplaceboRequiresForcedVulkan CONSTANT)
     Q_PROPERTY(bool supportsFsr1Upscaling MEMBER supportsFsr1Upscaling CONSTANT)
     Q_PROPERTY(bool supportsLs1Upscaling MEMBER supportsLs1Upscaling CONSTANT)
+    Q_PROPERTY(bool supportsMakoUpscaling MEMBER supportsMakoUpscaling CONSTANT)
     Q_PROPERTY(QString friendlyNativeArchName MEMBER friendlyNativeArchName CONSTANT)
     Q_PROPERTY(bool hasDesktopEnvironment MEMBER hasDesktopEnvironment CONSTANT)
     Q_PROPERTY(bool hasBrowser MEMBER hasBrowser CONSTANT)
@@ -128,6 +129,7 @@ private:
     bool libplaceboRequiresForcedVulkan;
     bool supportsFsr1Upscaling;
     bool supportsLs1Upscaling;
+    bool supportsMakoUpscaling;
     bool supportsUiScale;
     int activeUiScale;
     bool uiScaleOverridden;

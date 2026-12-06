@@ -379,7 +379,7 @@ private:
     // Covers the whole window. FSR1 narrows the viewport and restores this.
     D3D11_VIEWPORT m_FullViewport = {};
 
-    // FSR1 or LS1. Null unless one was requested and could be loaded.
+    // FSR1, LS1 or MAKO Scaler. Null unless one was requested and could be loaded.
     std::unique_ptr<D3D11Upscaler> m_Upscaler;
     std::unique_ptr<D3D11Downscaler> m_Downscaler;
     // Whether the last frame went through m_Upscaler, for the stats overlay

@@ -2256,7 +2256,10 @@ Flickable {
                     checked: StreamingPreferences.fsr1Upscaling
                     onCheckedChanged: {
                         StreamingPreferences.fsr1Upscaling = checked
-                        if (checked) StreamingPreferences.ls1Upscaling = false
+                        if (checked) {
+                            StreamingPreferences.ls1Upscaling = false
+                            StreamingPreferences.makoUpscaling = false
+                        }
                     }
 
                     ToolTip.delay: 1000
@@ -2275,7 +2278,10 @@ Flickable {
                         // Keep the saved preference while LS1 is unavailable
                         if (!enabled) return
                         StreamingPreferences.ls1Upscaling = checked
-                        if (checked) StreamingPreferences.fsr1Upscaling = false
+                        if (checked) {
+                            StreamingPreferences.fsr1Upscaling = false
+                            StreamingPreferences.makoUpscaling = false
+                        }
                     }
 
                     ToolTip.delay: 1000
@@ -2287,6 +2293,26 @@ Flickable {
                                       qsTr("LS1 upscaling requires Lossless Scaling to be installed through Steam.")
                                     :
                                       qsTr("LS1 upscaling is not supported on this platform.")
+                }
+
+                CheckBox {
+                    width: parent.width
+                    text: qsTr("MAKO Scaler upscaling")
+                    font.pointSize: 12
+                    visible: SystemProperties.supportsMakoUpscaling
+                    checked: StreamingPreferences.makoUpscaling
+                    onCheckedChanged: {
+                        StreamingPreferences.makoUpscaling = checked
+                        if (checked) {
+                            StreamingPreferences.fsr1Upscaling = false
+                            StreamingPreferences.ls1Upscaling = false
+                        }
+                    }
+
+                    ToolTip.delay: 1000
+                    ToolTip.timeout: 10000
+                    ToolTip.visible: InputModeTracker.gamepadActive ? visualFocus : hovered
+                    ToolTip.text: qsTr("Sharpens and upscales a stream that is smaller than the window using MAKO's open scaler, which limits halos around high-contrast edges. Uses the D3D11 renderer on Windows and the Vulkan renderer on Linux. Works with SDR and HDR streams. It may add GPU work and latency. Reconnect the stream after changing this setting.")
                 }
 
                 Column {
@@ -2338,6 +2364,35 @@ Flickable {
                         ToolTip.timeout: 10000
                         ToolTip.visible: InputModeTracker.gamepadActive ? visualFocus : hovered
                         ToolTip.text: qsTr("Move right for stronger sharpening. The minimum still applies a mild RCAS pass. Reconnect the stream after changing this setting.")
+                    }
+                }
+
+                Column {
+                    width: parent.width
+                    spacing: 5
+                    visible: SystemProperties.supportsMakoUpscaling && StreamingPreferences.makoUpscaling
+
+                    Label {
+                        width: parent.width
+                        text: qsTr("MAKO sharpness: %1").arg(StreamingPreferences.makoSharpness)
+                        topPadding: 8
+                        font.pointSize: 14
+                        wrapMode: Text.Wrap
+                    }
+
+                    NavigableSlider {
+                        width: parent.width
+                        from: 0
+                        to: 100
+                        stepSize: 10
+                        snapMode: "SnapAlways"
+                        value: StreamingPreferences.makoSharpness
+                        onMoved: StreamingPreferences.makoSharpness = Math.round(value / 10) * 10
+
+                        ToolTip.delay: 1000
+                        ToolTip.timeout: 10000
+                        ToolTip.visible: InputModeTracker.gamepadActive ? visualFocus : hovered
+                        ToolTip.text: qsTr("Move right for stronger sharpening. At 0 the scaler still reconstructs edges, without the extra sharpening. Reconnect the stream after changing this setting.")
                     }
                 }
 

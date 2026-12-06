@@ -538,6 +538,7 @@ win32:!winrt {
         streaming/video/ffmpeg-renderers/d3d11composition.cpp \
         streaming/video/ffmpeg-renderers/d3d11fsr1.cpp \
         streaming/video/ffmpeg-renderers/d3d11ls1.cpp \
+        streaming/video/ffmpeg-renderers/d3d11makoscaler.cpp \
         streaming/video/ffmpeg-renderers/d3d11upscaler.cpp \
         streaming/video/ffmpeg-renderers/d3d11downscaler.cpp \
         streaming/video/ffmpeg-renderers/d3d11pyrowave.cpp \
@@ -549,6 +550,7 @@ win32:!winrt {
         streaming/video/ffmpeg-renderers/d3d11composition.h \
         streaming/video/ffmpeg-renderers/d3d11fsr1.h \
         streaming/video/ffmpeg-renderers/d3d11ls1.h \
+        streaming/video/ffmpeg-renderers/d3d11makoscaler.h \
         streaming/video/ffmpeg-renderers/d3d11upscaler.h \
         streaming/video/ffmpeg-renderers/d3d11downscaler.h \
         streaming/video/ffmpeg-renderers/compositionpresentpolicy.h \

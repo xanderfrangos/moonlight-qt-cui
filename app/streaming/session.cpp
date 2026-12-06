@@ -312,6 +312,7 @@ bool Session::chooseDecoder(StreamingPreferences::VideoDecoderSelection vds,
                             bool enableVrr, bool preferVrrRenderer, bool fsr1Upscaling,
                             double fsr1RcasSharpness,
                             bool ls1Upscaling, int ls1Sharpness,
+                            bool makoUpscaling, int makoSharpness,
                             int downscalingFilter,
                             int vrrDisplayRefreshHz,
                             [[maybe_unused]] bool* effectiveVrr, bool smoothVrrFrameTiming,
@@ -354,6 +355,8 @@ bool Session::chooseDecoder(StreamingPreferences::VideoDecoderSelection vds,
     params.fsr1RcasSharpness = fsr1RcasSharpness;
     params.ls1Upscaling = ls1Upscaling;
     params.ls1Sharpness = ls1Sharpness;
+    params.makoUpscaling = makoUpscaling;
+    params.makoSharpness = makoSharpness;
     params.vrrDisplayRefreshHz = vrrDisplayRefreshHz;
     params.testOnly = testOnly;
     params.vds = vds;
@@ -674,6 +677,8 @@ bool Session::populateDecoderProperties(SDL_Window* window)
                        m_PresentationSettings.fsr1RcasSharpness,
                        m_PresentationSettings.ls1Upscaling,
                        m_PresentationSettings.ls1Sharpness,
+                       m_PresentationSettings.makoUpscaling,
+                       m_PresentationSettings.makoSharpness,
                        m_PresentationSettings.downscalingFilter)) {
         return false;
     }
@@ -904,6 +909,8 @@ void Session::snapshotPresentationSettings(SDL_Window* window)
     m_PresentationSettings.fsr1RcasSharpness = m_Preferences->fsr1RcasSharpness;
     m_PresentationSettings.ls1Upscaling = m_Preferences->ls1Upscaling;
     m_PresentationSettings.ls1Sharpness = m_Preferences->ls1Sharpness;
+    m_PresentationSettings.makoUpscaling = m_Preferences->makoUpscaling;
+    m_PresentationSettings.makoSharpness = m_Preferences->makoSharpness;
 
     if (m_PresentationSettings.enableVrr) {
         m_PresentationSettings.effectiveWindowMode = StreamingPreferences::WM_FULLSCREEN_DESKTOP;
@@ -2394,6 +2401,13 @@ QVector<Session::GamepadMenuRow> Session::gamepadMenuRows(const GamepadMenuLevel
             }
         }
 
+        if ((m_VideoOptions & VIDEO_OPTION_MAKO_SCALER) && (upscaled || m_Preferences->makoUpscaling)) {
+            addRow(GamepadMenuMako, onOffText(m_Preferences->makoUpscaling));
+            if (m_Preferences->makoUpscaling) {
+                addRow(GamepadMenuMakoSharpness, QString::number(m_Preferences->makoSharpness), true);
+            }
+        }
+
         if (m_VideoOptions & VIDEO_OPTION_DITHERING) {
             addRow(GamepadMenuDithering,
                    ditheringModeText(effectiveDitheringMode(m_Preferences->ditheringMode, m_VideoOptions)),
@@ -2480,6 +2494,14 @@ QVector<Session::GamepadMenuRow> Session::gamepadMenuChoices(GamepadMenuItem set
         current = m_Preferences->ls1Sharpness;
         break;
 
+    case GamepadMenuMakoSharpness:
+        // The settings page's slider steps
+        for (int sharpness = 0; sharpness <= 100; sharpness += 10) {
+            addChoice(QString::number(sharpness), sharpness, sharpness == 80 ? tr("Default") : QString());
+        }
+        current = m_Preferences->makoSharpness;
+        break;
+
     case GamepadMenuDithering:
         addChoice(ditheringModeText(StreamingPreferences::DM_OFF), StreamingPreferences::DM_OFF);
         addChoice(ditheringModeText(StreamingPreferences::DM_ORDERED), StreamingPreferences::DM_ORDERED);
@@ -2552,6 +2574,10 @@ QString Session::gamepadMenuItemLabel(GamepadMenuItem item) const
         return tr("LS1 upscaling");
     case GamepadMenuLs1Sharpness:
         return tr("LS1 sharpening");
+    case GamepadMenuMako:
+        return tr("MAKO Scaler upscaling");
+    case GamepadMenuMakoSharpness:
+        return tr("MAKO sharpening");
     case GamepadMenuDithering:
         return tr("Dither video");
     case GamepadMenuDitherGrain:
@@ -2684,6 +2710,7 @@ void Session::activateGamepadMenuSelection()
     case GamepadMenuDownscalingFilter:
     case GamepadMenuFsr1Sharpness:
     case GamepadMenuLs1Sharpness:
+    case GamepadMenuMakoSharpness:
     case GamepadMenuDithering:
     case GamepadMenuDitherGrain:
     case GamepadMenuDeband:
@@ -2692,6 +2719,7 @@ void Session::activateGamepadMenuSelection()
 
     case GamepadMenuFsr1:
     case GamepadMenuLs1:
+    case GamepadMenuMako:
     case GamepadMenuVsync:
     case GamepadMenuVrr:
     case GamepadMenuTimestampPacing:
@@ -2795,10 +2823,11 @@ void Session::activateGamepadMenuSetting(GamepadMenuItem item, int value)
         break;
 
     case GamepadMenuFsr1:
-        // The two upscalers exclude each other
+        // The upscalers exclude each other
         m_Preferences->fsr1Upscaling = !m_Preferences->fsr1Upscaling;
         if (m_Preferences->fsr1Upscaling) {
             m_Preferences->ls1Upscaling = false;
+            m_Preferences->makoUpscaling = false;
         }
         setting = StreamingPreferences::SS_UPSCALER;
         break;
@@ -2807,6 +2836,16 @@ void Session::activateGamepadMenuSetting(GamepadMenuItem item, int value)
         m_Preferences->ls1Upscaling = !m_Preferences->ls1Upscaling;
         if (m_Preferences->ls1Upscaling) {
             m_Preferences->fsr1Upscaling = false;
+            m_Preferences->makoUpscaling = false;
+        }
+        setting = StreamingPreferences::SS_UPSCALER;
+        break;
+
+    case GamepadMenuMako:
+        m_Preferences->makoUpscaling = !m_Preferences->makoUpscaling;
+        if (m_Preferences->makoUpscaling) {
+            m_Preferences->fsr1Upscaling = false;
+            m_Preferences->ls1Upscaling = false;
         }
         setting = StreamingPreferences::SS_UPSCALER;
         break;
@@ -2821,6 +2860,12 @@ void Session::activateGamepadMenuSetting(GamepadMenuItem item, int value)
         changed = value != m_Preferences->ls1Sharpness;
         m_Preferences->ls1Sharpness = value;
         setting = StreamingPreferences::SS_LS1_SHARPNESS;
+        break;
+
+    case GamepadMenuMakoSharpness:
+        changed = value != m_Preferences->makoSharpness;
+        m_Preferences->makoSharpness = value;
+        setting = StreamingPreferences::SS_MAKO_SHARPNESS;
         break;
 
     case GamepadMenuDithering:
@@ -2899,6 +2944,8 @@ void Session::applyStreamSetting(StreamingPreferences::StreamSetting setting)
         m_PresentationSettings.fsr1RcasSharpness = m_Preferences->fsr1RcasSharpness;
         m_PresentationSettings.ls1Upscaling = m_Preferences->ls1Upscaling;
         m_PresentationSettings.ls1Sharpness = m_Preferences->ls1Sharpness;
+        m_PresentationSettings.makoUpscaling = m_Preferences->makoUpscaling;
+        m_PresentationSettings.makoSharpness = m_Preferences->makoSharpness;
         m_PresentationSettings.ditheringMode = m_Preferences->ditheringMode;
         m_PresentationSettings.ditherGrainMode = m_Preferences->ditherGrainMode;
         m_PresentationSettings.debandMode = m_Preferences->debandMode;
@@ -3907,6 +3954,8 @@ void Session::exec()
                                m_PresentationSettings.fsr1RcasSharpness,
                                m_PresentationSettings.ls1Upscaling,
                                m_PresentationSettings.ls1Sharpness,
+                               m_PresentationSettings.makoUpscaling,
+                               m_PresentationSettings.makoSharpness,
                                m_PresentationSettings.downscalingFilter,
                                m_PresentationSettings.refreshRate,
                                &m_PresentationSettings.enableVrr,

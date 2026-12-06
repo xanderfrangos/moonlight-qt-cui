@@ -518,14 +518,14 @@ bool FFmpegVideoDecoder::createFrontendRenderer(PDECODER_PARAMETERS params, bool
     bool vulkanIsSlow;
 #ifdef HAVE_LIBPLACEBO_VULKAN
 #if defined(Q_OS_UNIX) && !defined(Q_OS_DARWIN)
-    // VRR, FSR1, and LS1 need the Vulkan frontend. The probe uses the same preference
+    // VRR and the upscalers need the Vulkan frontend. The probe uses the same preference
     // so its color-range request matches playback. An initialization failure
     // still lets the normal renderer fallback run.
     const bool preferVulkanForVrr =
         decoderPrefersVrrCapableRenderer(params->enableVrr, params->preferVrrRenderer);
 #ifdef Q_OS_LINUX
     const bool preferVulkan = preferVulkanForVrr || params->fsr1Upscaling ||
-                              params->ls1Upscaling ||
+                              params->ls1Upscaling || params->makoUpscaling ||
                               params->downscalingFilter != StreamingPreferences::DF_BILINEAR ||
                               params->renderer == StreamingPreferences::RS_VULKAN;
 #else
@@ -571,7 +571,7 @@ bool FFmpegVideoDecoder::createFrontendRenderer(PDECODER_PARAMETERS params, bool
                     SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
                                 params->renderer == StreamingPreferences::RS_VULKAN ?
                                     "Vulkan renderer forced by user preference" :
-                                (params->fsr1Upscaling || params->ls1Upscaling) && !preferVulkanForVrr ?
+                                (params->fsr1Upscaling || params->ls1Upscaling || params->makoUpscaling) && !preferVulkanForVrr ?
                                     "Upscaling requested: preferring Vulkan frontend on Linux" :
                                 params->downscalingFilter != StreamingPreferences::DF_BILINEAR && !preferVulkanForVrr ?
                                     "Downscaling filter requested: preferring Vulkan frontend" :
@@ -624,7 +624,7 @@ bool FFmpegVideoDecoder::createFrontendRenderer(PDECODER_PARAMETERS params, bool
                     SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
                                 params->renderer == StreamingPreferences::RS_VULKAN ?
                                     "Vulkan renderer forced by user preference" :
-                                (params->fsr1Upscaling || params->ls1Upscaling) && !preferVulkanForVrr ?
+                                (params->fsr1Upscaling || params->ls1Upscaling || params->makoUpscaling) && !preferVulkanForVrr ?
                                     "Upscaling requested: preferring Vulkan frontend on Linux" :
                                 params->downscalingFilter != StreamingPreferences::DF_BILINEAR && !preferVulkanForVrr ?
                                     "Downscaling filter requested: preferring Vulkan frontend" :
@@ -2529,7 +2529,7 @@ bool FFmpegVideoDecoder::tryInitializeRendererForUnknownDecoder(const AVCodec* d
         // Supported output pixel formats are unknown. We'll just try DRM/SDL and hope it can cope.
 
 #if defined(Q_OS_LINUX) && defined(HAVE_LIBPLACEBO_VULKAN)
-        if ((params->fsr1Upscaling || params->ls1Upscaling ||
+        if ((params->fsr1Upscaling || params->ls1Upscaling || params->makoUpscaling ||
              params->downscalingFilter != StreamingPreferences::DF_BILINEAR ||
              params->renderer == StreamingPreferences::RS_VULKAN) &&
                 tryInitializeRenderer(decoder, AV_PIX_FMT_NONE, params, nullptr, nullptr,
@@ -2591,7 +2591,7 @@ bool FFmpegVideoDecoder::tryInitializeRendererForUnknownDecoder(const AVCodec* d
     preferPlVk = preferPlVk || params->downscalingFilter != StreamingPreferences::DF_BILINEAR;
 #endif
 #ifdef Q_OS_LINUX
-    preferPlVk = preferPlVk || params->fsr1Upscaling || params->ls1Upscaling;
+    preferPlVk = preferPlVk || params->fsr1Upscaling || params->ls1Upscaling || params->makoUpscaling;
 #endif
     if (preferPlVk) {
         for (int i = 0; decoder_pix_fmts[i] != AV_PIX_FMT_NONE; i++) {

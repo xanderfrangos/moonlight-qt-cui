@@ -91,10 +91,11 @@ public:
         // V-Sync, VRR Pacing Mode and timestamp pacing, which depend on each other
         SS_PACING,
         SS_DOWNSCALING_FILTER,
-        // FSR1 and LS1, which exclude each other
+        // FSR1, LS1 and MAKO Scaler, which exclude each other
         SS_UPSCALER,
         SS_FSR1_SHARPNESS,
         SS_LS1_SHARPNESS,
+        SS_MAKO_SHARPNESS,
         SS_DITHERING,
         SS_DITHER_GRAIN,
         SS_DEBAND,
@@ -462,6 +463,8 @@ public:
     Q_PROPERTY(double fsr1RcasSharpness MEMBER fsr1RcasSharpness NOTIFY fsr1RcasSharpnessChanged)
     Q_PROPERTY(bool ls1Upscaling MEMBER ls1Upscaling NOTIFY ls1UpscalingChanged)
     Q_PROPERTY(int ls1Sharpness MEMBER ls1Sharpness NOTIFY ls1SharpnessChanged)
+    Q_PROPERTY(bool makoUpscaling MEMBER makoUpscaling NOTIFY makoUpscalingChanged)
+    Q_PROPERTY(int makoSharpness MEMBER makoSharpness NOTIFY makoSharpnessChanged)
     Q_PROPERTY(VideoDecoderSelection videoDecoderSelection MEMBER videoDecoderSelection NOTIFY videoDecoderSelectionChanged)
     Q_PROPERTY(RendererSelection rendererSelection MEMBER rendererSelection NOTIFY rendererSelectionChanged)
     Q_PROPERTY(WindowMode windowMode MEMBER windowMode NOTIFY windowModeChanged)
@@ -612,6 +615,10 @@ public:
     // LS1 (D3D11 on Windows, Vulkan on Linux) uses the user's Lossless Scaling DLL at runtime.
     bool ls1Upscaling;
     int ls1Sharpness;
+    // MAKO's open spatial scaler (D3D11 on Windows, Vulkan on Linux)
+    bool makoUpscaling;
+    // 0-100 in steps of 10, MAKO's 0.0-1.0 sharpness. Defaults to MAKO's 0.8.
+    int makoSharpness;
     VideoDecoderSelection videoDecoderSelection;
     WindowMode windowMode;
     WindowMode recommendedFullScreenMode;
@@ -678,6 +685,8 @@ signals:
     void fsr1RcasSharpnessChanged();
     void ls1UpscalingChanged();
     void ls1SharpnessChanged();
+    void makoUpscalingChanged();
+    void makoSharpnessChanged();
     void videoDecoderSelectionChanged();
     void uiDisplayModeChanged();
     void uiScaleChanged();

@@ -177,18 +177,21 @@ SystemProperties::SystemProperties()
     libplaceboRequiresForcedVulkan = false;
 #endif
 
-    // FSR1 and LS1 are integrated with the D3D11 renderer on Windows and the
-    // libplacebo Vulkan renderer on Linux. LS1 is only offered when the user
-    // has Lossless Scaling installed through Steam.
+    // FSR1, LS1 and MAKO Scaler are integrated with the D3D11 renderer on
+    // Windows and the libplacebo Vulkan renderer on Linux. LS1 is only offered
+    // when the user has Lossless Scaling installed through Steam.
 #if defined(Q_OS_WIN32)
     supportsFsr1Upscaling = true;
     supportsLs1Upscaling = !D3D11Ls1Upscaler::findLosslessScalingDll().isEmpty();
+    supportsMakoUpscaling = true;
 #elif defined(Q_OS_LINUX) && defined(HAVE_LIBPLACEBO_VULKAN)
     supportsFsr1Upscaling = true;
     supportsLs1Upscaling = !findLosslessScalingDll().isEmpty();
+    supportsMakoUpscaling = true;
 #else
     supportsFsr1Upscaling = false;
     supportsLs1Upscaling = false;
+    supportsMakoUpscaling = false;
 #endif
 
     QString nativeArch = QSysInfo::currentCpuArchitecture();

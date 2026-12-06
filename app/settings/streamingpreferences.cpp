@@ -63,6 +63,8 @@
 #define SER_FSR1RCASSHARPNESS "fsr1rcassharpness"
 #define SER_LS1UPSCALING "ls1upscaling"
 #define SER_LS1SHARPNESS "ls1sharpness"
+#define SER_MAKOUPSCALING "makoupscaling"
+#define SER_MAKOSHARPNESS "makosharpness"
 #define SER_VIDEODEC "videodec"
 #define SER_WINDOWMODE "windowmode"
 #define SER_MDNS "mdns"
@@ -261,6 +263,8 @@ void StreamingPreferences::reload()
     fsr1RcasSharpness = qBound(0.0, settings.value(SER_FSR1RCASSHARPNESS, 20.0).toDouble(), 100.0);
     ls1Upscaling = settings.value(SER_LS1UPSCALING, false).toBool();
     ls1Sharpness = qBound(0, settings.value(SER_LS1SHARPNESS, 0).toInt(), 100);
+    makoUpscaling = settings.value(SER_MAKOUPSCALING, false).toBool();
+    makoSharpness = qBound(0, settings.value(SER_MAKOSHARPNESS, 80).toInt(), 100);
     bitrateKbps = settings.value(SER_BITRATE, getDefaultBitrate(width, height, fps, enableYUV444)).toInt();
     unlockBitrate = settings.value(SER_UNLOCK_BITRATE, false).toBool();
     autoAdjustBitrate = settings.value(SER_AUTOADJUSTBITRATE, true).toBool();
@@ -797,6 +801,8 @@ void StreamingPreferences::save()
     settings.setValue(SER_FSR1RCASSHARPNESS, fsr1RcasSharpness);
     settings.setValue(SER_LS1UPSCALING, ls1Upscaling);
     settings.setValue(SER_LS1SHARPNESS, ls1Sharpness);
+    settings.setValue(SER_MAKOUPSCALING, makoUpscaling);
+    settings.setValue(SER_MAKOSHARPNESS, makoSharpness);
     settings.remove(SER_DITHERING); // Superseded by the kernel selection
     settings.setValue(SER_VIDEOCFG, static_cast<int>(videoCodecConfig));
     settings.setValue(SER_USEINTRAREFRESH, useIntraRefresh);
@@ -1084,10 +1090,13 @@ void StreamingPreferences::saveStreamSetting(const QString& hostUuid, int appId,
     case SS_UPSCALER:
         global->fsr1Upscaling = fsr1Upscaling;
         global->ls1Upscaling = ls1Upscaling;
+        global->makoUpscaling = makoUpscaling;
         settings.setValue(SER_FSR1UPSCALING, fsr1Upscaling);
         settings.setValue(SER_LS1UPSCALING, ls1Upscaling);
+        settings.setValue(SER_MAKOUPSCALING, makoUpscaling);
         emit global->fsr1UpscalingChanged();
         emit global->ls1UpscalingChanged();
+        emit global->makoUpscalingChanged();
         break;
     case SS_FSR1_SHARPNESS:
         global->fsr1RcasSharpness = fsr1RcasSharpness;
@@ -1098,6 +1107,11 @@ void StreamingPreferences::saveStreamSetting(const QString& hostUuid, int appId,
         global->ls1Sharpness = ls1Sharpness;
         settings.setValue(SER_LS1SHARPNESS, ls1Sharpness);
         emit global->ls1SharpnessChanged();
+        break;
+    case SS_MAKO_SHARPNESS:
+        global->makoSharpness = makoSharpness;
+        settings.setValue(SER_MAKOSHARPNESS, makoSharpness);
+        emit global->makoSharpnessChanged();
         break;
     case SS_DITHERING:
         global->ditheringMode = ditheringMode;

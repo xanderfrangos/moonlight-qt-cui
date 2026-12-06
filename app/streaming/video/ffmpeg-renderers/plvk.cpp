@@ -447,6 +447,7 @@ PlVkRenderer::~PlVkRenderer()
         m_Ls1HookPtr = nullptr;
         if (m_Fsr1HdrHook) pl_mpv_user_shader_destroy(&m_Fsr1HdrHook);
         if (m_Fsr1Hook) pl_mpv_user_shader_destroy(&m_Fsr1Hook);
+        if (m_MakoHook) pl_mpv_user_shader_destroy(&m_MakoHook);
 #endif
         m_NumSdrHooks = 0;
         m_NumPqHooks = 0;
@@ -1210,6 +1211,35 @@ bool PlVkRenderer::initialize(PDECODER_PARAMETERS params)
                         sharpness);
         }
     }
+    else if (params->makoUpscaling) {
+        // MAKO works on the frame's own encoding, so one hook serves SDR and PQ
+        const int sharpness = qBound(0, params->makoSharpness, 100);
+        QFile file(QStringLiteral(":/mako/MakoScaler.glsl"));
+        QByteArray shader;
+        if (file.open(QIODevice::ReadOnly)) {
+            shader = file.readAll();
+        }
+        static const QByteArray defaultSharpness = "#define SHARPNESS 0.80";
+        if (shader.count(defaultSharpness) != 1) {
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
+                         "MAKO Scaler shader is missing or has no unique sharpness setting");
+        }
+        else {
+            shader.replace(defaultSharpness,
+                           "#define SHARPNESS " + QByteArray::number(sharpness / 100.0, 'f', 2));
+            m_MakoHook = pl_mpv_user_shader_parse(m_Vulkan->gpu, shader.constData(), shader.size());
+        }
+        if (m_MakoHook == nullptr) {
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
+                         "MAKO Scaler shader initialization failed; using standard Vulkan scaling");
+        }
+        else {
+            m_UpscalerName = "MAKO";
+            SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
+                        "MAKO Scaler upscaling enabled for the Vulkan renderer (sharpness %d/100)",
+                        sharpness);
+        }
+    }
 #endif
 
     // Grain only adds noise ahead of libplacebo's dithering, so it needs that
@@ -1255,7 +1285,8 @@ int PlVkRenderer::getVideoOptions()
     // LS1 needs the user's Steam-installed Lossless Scaling, which is looked
     // for once rather than every time the menu asks
     static const bool ls1Available = !findLosslessScalingDll().isEmpty();
-    options |= VIDEO_OPTION_FSR1 | (ls1Available ? VIDEO_OPTION_LS1 : 0);
+    options |= VIDEO_OPTION_FSR1 | VIDEO_OPTION_MAKO_SCALER |
+               (ls1Available ? VIDEO_OPTION_LS1 : 0);
 #endif
     return options;
 }
@@ -3081,6 +3112,10 @@ void PlVkRenderer::buildHookLists()
     else if (m_Fsr1Hook != nullptr) {
         m_SdrHooks[m_NumSdrHooks++] = m_Fsr1Hook;
         m_PqHooks[m_NumPqHooks++] = m_Fsr1HdrHook != nullptr ? m_Fsr1HdrHook : m_Fsr1Hook;
+    }
+    else if (m_MakoHook != nullptr) {
+        m_SdrHooks[m_NumSdrHooks++] = m_MakoHook;
+        m_PqHooks[m_NumPqHooks++] = m_MakoHook;
     }
 #endif
     if (m_DitherGrainHook) {
