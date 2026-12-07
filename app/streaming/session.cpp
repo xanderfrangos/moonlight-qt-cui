@@ -343,6 +343,9 @@ bool Session::chooseDecoder(StreamingPreferences::VideoDecoderSelection vds,
     params.enableVsync = enableVsync;
     params.enableFramePacing = enableFramePacing;
     params.enableVrr = enableVrr;
+    // VRR Pacing Mode presents to a variable refresh display. The fork has
+    // no adaptive fixed-refresh mode, so this follows the VRR request.
+    params.vrrDisplay = enableVrr && enableVsync;
     params.ultraLowLatencyVrr = ultraLowLatencyVrr;
     // Playback already sets enableVrr; the probe uses preferVrrRenderer alone so
     // it can match that renderer/color policy without starting VRR presentation.

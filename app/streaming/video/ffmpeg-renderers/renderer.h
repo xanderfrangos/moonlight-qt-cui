@@ -348,6 +348,9 @@ public:
     // Renderers opt into VRR through a separate presenter rather than changing
     // renderFrame().  The ordinary fixed and unpaced paths continue to call
     // renderFrame() exactly as before.
+    // The selected swapchain may synchronize even when tearing was requested.
+    virtual bool synchronizesBufferedPresentation(bool vsync) const { return vsync; }
+
     virtual IVrrFramePresenter* getVrrFramePresenter() {
         return nullptr;
     }

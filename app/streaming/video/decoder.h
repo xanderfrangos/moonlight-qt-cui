@@ -118,6 +118,10 @@ typedef struct _DECODER_PARAMETERS {
     bool enableFramePacing;
     // VRR is an opt-in, session-snapshotted third pacing mode.
     bool enableVrr;
+    // VRR Pacing Mode with V-Sync: the display follows each submission.
+    // Nonary also runs its adaptive buffer on fixed refresh, where this is
+    // false; the fork keeps the stock pacer there.
+    bool vrrDisplay = false;
     bool ultraLowLatencyVrr = false;
     // Select the VRR-capable renderer without activating VRR presentation.
     // Used by the startup probe so negotiated color policy matches playback.
@@ -196,6 +200,7 @@ public:
     virtual ~IVideoDecoder() {}
     virtual bool initialize(PDECODER_PARAMETERS params) = 0;
     virtual bool isHardwareAccelerated() = 0;
+    virtual bool probeNativePresentation(bool, bool) const { return false; }
     virtual bool isAlwaysFullScreen() = 0;
     virtual bool isHdrSupported() = 0;
     virtual int getDecoderCapabilities() = 0;

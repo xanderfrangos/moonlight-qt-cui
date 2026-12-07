@@ -9,6 +9,7 @@
 #include "streaming/vrrratepolicy.h"
 #include "streaming/video/pacinglog.h"
 #include "streaming/session.h"
+#include "utils.h"
 
 #ifdef Q_OS_WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -446,6 +447,14 @@ bool Pacer::initialize(SDL_Window* window, int maxVideoFps,
         config.streamRateHz = maxVideoFps;
         config.displayRefreshHz = vrrDisplayRefreshHz;
         config.smoothFrameTiming = smoothVrrFrameTiming;
+        // A VRR display: never Nonary's fixed-refresh slots or tearing
+        // deadlines, which the fork leaves to the stock pacer
+        config.fixedRefresh = false;
+        config.allowTearing = true;
+        config.presentAtSourceDeadline = false;
+        // A saved startup reserve describes a settled VRR schedule. Gamescope
+        // only keeps one while its VRR is actually on.
+        config.cacheStartupReserve = WMUtils::allowsGamescopeStartupReserveCache();
         config = vrrProductionSessionConfig(config);
         VrrFallbackReason fallbackReason = VrrFallbackReason::NoFallback;
         if (!calibrationKey.isEmpty()) {

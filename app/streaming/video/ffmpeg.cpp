@@ -101,6 +101,12 @@ bool FFmpegVideoDecoder::isHardwareAccelerated()
             (getAVCodecCapabilities(m_VideoDecoderCtx->codec) & AV_CODEC_CAP_HARDWARE) != 0;
 }
 
+bool FFmpegVideoDecoder::probeNativePresentation(bool allowTearing, bool borderless) const
+{
+    auto* presenter = m_FrontendRenderer->getVrrFramePresenter();
+    return presenter && presenter->probeNativePresentation(allowTearing, borderless);
+}
+
 bool FFmpegVideoDecoder::isAlwaysFullScreen()
 {
     return m_FrontendRenderer->getRendererAttributes() & RENDERER_ATTRIBUTE_FULLSCREEN_ONLY;

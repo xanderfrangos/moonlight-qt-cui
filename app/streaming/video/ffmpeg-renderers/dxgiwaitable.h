@@ -9,12 +9,18 @@
 namespace DxgiWaitable {
 constexpr unsigned MaximumFrameLatency = 2;
 constexpr uint64_t AdmissionTimeoutUs = 50000;
-inline bool compositionRequested(bool vrr, int streamFps, int displayHz, const char* overrideValue)
+// VRR display: composition paces a below-refresh stream unless overridden,
+// as before fixed refresh shared the adaptive buffer.
+inline bool vrrCompositionRequested(int streamFps, int displayHz, const char* overrideValue)
 {
-    if (!vrr) return false;
     if (overrideValue && std::strcmp(overrideValue, "0") == 0) return false;
     if (overrideValue && std::strcmp(overrideValue, "1") == 0) return true;
     return streamFps > 0 && streamFps < displayHz;
+}
+inline bool compositionRequested(bool nativePresentation, bool ultraLowLatency, bool preferTearing, const char* overrideValue)
+{
+    return nativePresentation && ultraLowLatency && !preferTearing &&
+        !(overrideValue && std::strcmp(overrideValue, "0") == 0);
 }
 constexpr bool eligible(bool vrr, bool vsync, bool testOnly)
 {
