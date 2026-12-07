@@ -22,7 +22,7 @@ TestCase {
             { tag: "buffer", control: "vrrBuffer", property: "bufferPerMille", initial: 1000, step: 250 },
             { tag: "target", control: "vrrTarget", property: "targetHundredths", initial: 9950, step: 50 },
             { tag: "history", control: "vrrHistory", property: "historySeconds", initial: 120, step: 10 },
-            { tag: "tolerance", control: "vrrTolerance", property: "toleranceUs", initial: 1000, step: 250 }
+            { tag: "tolerance", control: "vrrTolerance", property: "toleranceUs", initial: 1000, step: 50 }
         ]
     }
 

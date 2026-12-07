@@ -47,7 +47,16 @@ Item {
         function test_presets_and_custom() {
             var preset = control("vrrPreset")
             preset.forceActiveFocus()
+            // Left/Right never change a combo box, so a preset is only picked
+            // through the popup.
             keyClick(Qt.Key_Left)
+            compare(preset.currentIndex, 1)
+            keyClick(Qt.Key_Space) // Controller A in UI-navigation mode.
+            tryCompare(preset.popup, "opened", true)
+            keyClick(Qt.Key_Up)
+            keyClick(Qt.Key_Return)
+            tryCompare(preset.popup, "visible", false)
+            compare(preset.currentIndex, 0)
             compare(settings.bufferPerMille, 1000)
             compare(settings.targetHundredths, 9900)
             compare(settings.historySeconds, 60)
