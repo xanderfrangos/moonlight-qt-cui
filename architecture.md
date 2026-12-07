@@ -3,6 +3,11 @@
 Source baseline: `master` based on `v6.2.0-daily.202` with VRR18 interval
 feedback revision 21 and worker Reduce judder mode 10, built on the full-refresh buffer policy in `b88a77ff`.
 moonlight-stream `master` is merged through `dc99771b` (2026-11-25).
+Nonary's VRR code is picked through `93c43e74` (2026-12-07, see
+[the import plan](docs/nonary-vrr-import-plan.md)). VRR Pacing Mode runs
+Nonary's worker behind the fork's entry checks, Timestamp Pacing is unchanged,
+and fixed refresh with neither keeps moonlight-stream's stock pacer rather
+than Nonary's whole-refresh buffer.
 Buffer growth uses delivery and decode readiness at both ends of an interval.
 Windows uses DXGI at full refresh. Ultra Low Latency VRR uses qualified
 Windows Composition, external macOS Metal, SteamOS Gaming Mode, or desktop Wayland presentation and retains the
@@ -116,13 +121,20 @@ negotiates separate capture-start metadata and
 the client maps the host monotonic clock into the presentation clock using
 periodic four-timestamp probes. Capture timing is requested by default
 when the host advertises v1 and uses encrypted ENet control.
-`MOONLIGHT_CAPTURE_TIMING=0` opts a launch out. The final **End-to-End Latency
-(estimate)** row prioritizes same-frame platform-reported presentation,
-followed by a frame-matched and clock-correlated Gamescope scanout prediction.
-With only a successful native submission, the row shows end-to-end as
-unavailable and labels the separate **Capture-to-submit (estimate)** value.
-The numbers are median and p95. Coverage counts the submissions with a usable
-event for that endpoint, and timing uncertainty includes cross-clock alignment.
+`MOONLIGHT_CAPTURE_TIMING=0` opts a launch out. The fork labels the overlay's
+final row honestly (2026-12-07; Nonary calls it end-to-end or glass to glass).
+**Capture to display latency** runs from the start of host capture to the
+display time the OS reports. A frame-matched and clock-correlated Gamescope
+scanout prediction is used when there is no OS report, and the row then adds
+"predicted scanout". It leaves out the game's rendering before capture and the
+panel's response time. The numbers are median and p95 over five seconds, with
+the timing uncertainty, which includes cross-clock alignment. Without a
+measured display time (a stock host, Timestamp Pacing, which does not record
+it, or a renderer without display reports) the row shows **Estimated latency
+to present** instead: host processing, half the control round trip,
+reassembly, decode with any pacing hold, and client time to the present call
+(`PerformanceStats::formatCaptureToDisplay`). The graph described under "Stats
+history graphs" in section 16 plots only the measured values.
 
 Common-c requests up to four initial probes at intervals of at least 200 ms
 and probes at intervals of at least 500 ms afterward. Only one encrypted
@@ -2700,6 +2712,19 @@ smoothness` plot the same two scores ten times a second on a fixed 0-100%
 axis, holding the last valid value while a score is unavailable. The VRR graph
 follows whichever score the text overlay shows beside `VRR pacing` for the
 active policy, read from the pacer telemetry's readiness window.
+
+The opt-in "Capture to display latency" graph (2026-12-07,
+`PG_CAPTURE_TO_DISPLAY_LATENCY`, bit 25) plots each frame matched to both its
+host capture start and a reported display time, as the interval's mean with
+min and max as the spread. `CaptureLatency` adds the value when the display
+report matches the submission, and `Pacer::takeCaptureDisplayLatency()` hands
+the sampler what arrived since the last take. Display events and Gamescope
+predictions are kept apart, and an interval with any display event plots only
+those, so one point never mixes the two. It never plots the text row's
+estimate. The session drops it when the host did not agree to capture timing
+or Timestamp Pacing is on, and the settings page hides it with Timestamp
+Pacing. `tst_overlay` covers the matching and `tst_performancestats` the text
+row.
 
 ### Timestamp pacing (2026-10-07)
 

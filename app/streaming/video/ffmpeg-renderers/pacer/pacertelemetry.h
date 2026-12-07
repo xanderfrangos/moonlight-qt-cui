@@ -287,6 +287,12 @@ public:
         return m_Latency.stats(nowUs);
     }
 
+    CaptureDisplayLatency takeDisplayLatency()
+    {
+        QMutexLocker lock(&m_Lock);
+        return m_Closed ? CaptureDisplayLatency{} : m_Latency.takeDisplayLatency();
+    }
+
     void record(const Overlay::TimingGraphInput& event, uint64_t captureStartHostUs,
                 uint64_t displayUncertaintyUs, Vrr13::PresentationTimeKind displayKind,
                 uint64_t epoch = 0, bool discontinuity = false)
@@ -397,6 +403,11 @@ public:
     CaptureLatencyStats captureLatencyStats(uint64_t nowUs) const
     {
         return m_CaptureHistory ? m_CaptureHistory->stats(nowUs) : CaptureLatencyStats{};
+    }
+
+    CaptureDisplayLatency takeCaptureDisplayLatency()
+    {
+        return m_CaptureHistory ? m_CaptureHistory->takeDisplayLatency() : CaptureDisplayLatency{};
     }
 
     std::weak_ptr<CapturePresentationHistory> captureHistory() const { return m_CaptureHistory; }

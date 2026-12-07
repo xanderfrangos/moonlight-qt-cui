@@ -993,6 +993,10 @@ SDL_Surface* Painter::paintStatsGraphs(const std::vector<StatsGraphPoint>& point
         { StreamingPreferences::PG_PRESENTATION_LATENESS, &StatsGraphPoint::presentationLatenessMs,
           &StatsGraphPoint::presentationLatenessMinMs, &StatsGraphPoint::presentationLatenessMaxMs,
           QColor(0xFF, 0xCA, 0x28), " ms", 1, 5 },
+        // Measured only: host capture start to the reported display time
+        { StreamingPreferences::PG_CAPTURE_TO_DISPLAY_LATENCY, &StatsGraphPoint::captureToDisplayLatencyMs,
+          &StatsGraphPoint::captureToDisplayLatencyMinMs, &StatsGraphPoint::captureToDisplayLatencyMaxMs,
+          QColor(0xF4, 0x8F, 0xB1), " ms", 1, 20 },
 
         // Opt-in, timestamp pacing only. Lateness poking above the buffer
         // line is a frame ready after its target.

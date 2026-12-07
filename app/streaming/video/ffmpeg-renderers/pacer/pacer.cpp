@@ -183,6 +183,11 @@ PacerFrametimeStats Pacer::takeFrametimeStats()
     return m_Telemetry.takeFrametimeStats();
 }
 
+CaptureDisplayLatency Pacer::takeCaptureDisplayLatency()
+{
+    return m_Telemetry.takeCaptureDisplayLatency();
+}
+
 uint32_t Pacer::queueDepth()
 {
     if (m_VrrWorker != nullptr) {

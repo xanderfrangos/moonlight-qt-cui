@@ -672,6 +672,7 @@ const QVector<StreamingPreferences::PerformanceGraphInfo>& StreamingPreferences:
         { PG_RENDERING_TIME, QT_TR_NOOP("Rendering time"), PGT_CLIENT, true },
         { PG_JITTER_DROPS, QT_TR_NOOP("Dropped by client pacer"), PGT_CLIENT, true },
         { PG_PRESENTATION_LATENESS, QT_TR_NOOP("Lateness vs host timestamps"), PGT_CLIENT, false },
+        { PG_CAPTURE_TO_DISPLAY_LATENCY, QT_TR_NOOP("Capture to display latency"), PGT_CLIENT, false },
         { PG_TS_BUFFER, QT_TR_NOOP("Pacing buffer vs lateness"), PGT_CLIENT, false },
         { PG_TS_SMOOTHNESS, QT_TR_NOOP("Presented smoothness"), PGT_CLIENT, false },
         { PG_TS_SCHEDULE_ERROR, QT_TR_NOOP("Pacing schedule error"), PGT_CLIENT, false },

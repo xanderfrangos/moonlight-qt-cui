@@ -20,6 +20,24 @@ struct CaptureLatencyStats {
     size_t displayed = 0;
 };
 
+// Capture-to-display values matched since the last take, for the stats graph.
+// One take holds a single kind of display time, never a mix.
+struct CaptureDisplayLatency {
+    Vrr13::PresentationTimeKind kind = Vrr13::PresentationTimeKind::Unavailable;
+    uint32_t count = 0;
+    uint64_t sumUs = 0;
+    uint64_t minUs = 0;
+    uint64_t maxUs = 0;
+
+    void add(uint64_t valueUs)
+    {
+        if (count == 0 || valueUs < minUs) minUs = valueUs;
+        if (count == 0 || valueUs > maxUs) maxUs = valueUs;
+        sumUs += valueUs;
+        count++;
+    }
+};
+
 // PacerTelemetry serializes access. The present ID can arrive several frames
 // later, so keep the submission and its display result in the same record.
 class CaptureLatency {
@@ -30,6 +48,25 @@ public:
         m_LastId = 0;
         m_HaveId = false;
         m_Captures.clear();
+        m_DisplayEventLatency = {};
+        m_DisplayEstimateLatency = {};
+    }
+
+    // Prefers display events, like stats(). Compositor predictions are used
+    // only for an interval without any.
+    CaptureDisplayLatency takeDisplayLatency()
+    {
+        using Vrr13::PresentationTimeKind;
+        CaptureDisplayLatency taken = m_DisplayEventLatency;
+        taken.kind = PresentationTimeKind::DisplayEvent;
+        if (taken.count == 0) {
+            taken = m_DisplayEstimateLatency;
+            taken.kind = taken.count ? PresentationTimeKind::DisplayEstimate :
+                                       PresentationTimeKind::Unavailable;
+        }
+        m_DisplayEventLatency = {};
+        m_DisplayEstimateLatency = {};
+        return taken;
     }
 
     void record(const Overlay::TimingGraphInput& event, uint64_t hostStartUs,
@@ -88,6 +125,11 @@ public:
                 sample.displayUs = event.displayUs;
                 sample.displayUncertaintyUs = displayUncertaintyUs;
                 sample.displayKind = displayKind;
+                if (event.displayUs >= sample.captureUs) {
+                    (displayKind == PresentationTimeKind::DisplayEvent ?
+                         m_DisplayEventLatency : m_DisplayEstimateLatency)
+                        .add(event.displayUs - sample.captureUs);
+                }
                 break;
             }
         }
@@ -173,6 +215,7 @@ private:
 
     std::array<Sample, Capacity> m_Samples;
     std::unordered_set<uint64_t> m_Captures;
+    CaptureDisplayLatency m_DisplayEventLatency, m_DisplayEstimateLatency;
     size_t m_Next = 0, m_Size = 0;
     uint64_t m_LastId = 0;
     uint32_t m_Backend = 0;

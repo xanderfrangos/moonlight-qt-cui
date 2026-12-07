@@ -2,6 +2,7 @@
 
 #include "ffmpeg-renderers/pacer/vrr/inputbuffer.h"
 #include "ffmpeg-renderers/pacer/vrr/presenttiming.h"
+#include "ffmpeg-renderers/pacer/capturelatency.h"
 #include <algorithm>
 #include <cstdio>
 #include <optional>
@@ -130,5 +131,34 @@ inline std::optional<double> estimateLatencyToPresent(double hostMs, uint32_t rt
         return std::nullopt;
     }
     return hostMs + rttMs / 2.0 + receiveMs + decodeMs + presentMs;
+}
+
+// The HUD's last row. It starts when the host begins capturing the frame and
+// ends at the display time the OS or compositor reports, so it leaves out the
+// game's rendering before capture and the panel's response. Without a measured
+// value it falls back to the estimate above, under a different label.
+inline std::string formatCaptureToDisplay(const CaptureLatencyStats& capture,
+                                          std::optional<double> latencyToPresentMs)
+{
+    using Vrr13::PresentationTimeKind;
+    char text[160];
+    if (capture.valid && capture.displayKind != PresentationTimeKind::Unavailable) {
+        // Round the timing uncertainty upward to the displayed precision
+        const double boundMs =
+            (capture.uncertaintyUs / 100 + (capture.uncertaintyUs % 100 != 0)) / 10.0;
+        std::snprintf(text, sizeof(text),
+                      "Capture to display latency: %.1f / %.1f ms (median / p95, \xC2\xB1%.1f ms%s)\n",
+                      capture.medianUs / 1000.0, capture.p95Us / 1000.0, boundMs,
+                      capture.displayKind == PresentationTimeKind::DisplayEstimate ?
+                          ", predicted scanout" : "");
+    }
+    else if (latencyToPresentMs) {
+        std::snprintf(text, sizeof(text), "Estimated latency to present: %.1f ms\n",
+                      *latencyToPresentMs);
+    }
+    else {
+        std::snprintf(text, sizeof(text), "Estimated latency to present: N/A\n");
+    }
+    return text;
 }
 }

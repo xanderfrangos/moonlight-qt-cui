@@ -1053,6 +1053,11 @@ bool FFmpegVideoDecoder::finishRenderInitialization(PDECODER_PARAMETERS params)
     else if (!m_Pacer->isTimestampVblankGridAvailable()) {
         statsGraphConfig.visibleGraphs &= ~(1u << StreamingPreferences::PG_TS_VBLANK);
     }
+    // Capture to display is only measured when the host sends capture timing,
+    // and Timestamp Pacing doesn't record it
+    if (!LiIsCaptureTimingEnabled() || m_StatsGraphTimestampPacing) {
+        statsGraphConfig.visibleGraphs &= ~(1u << StreamingPreferences::PG_CAPTURE_TO_DISPLAY_LATENCY);
+    }
     // TEMPORARY: see pacinglog.h
     if (m_Pacer != nullptr) {
         PacingLog::start(QStringLiteral("stream_fps=%1 %2 renderer=%3")
@@ -1357,6 +1362,14 @@ void FFmpegVideoDecoder::sampleStatsGraphCounters(Overlay::StatsGraphCounters& c
         toMs(frametime.timestampVblankWait, counters.timestampVblankWait);
         toMs(frametime.timestampScheduleError, counters.timestampScheduleError);
         toMs(frametime.timestampReleaseToPresent, counters.timestampReleaseToPresent);
+
+        const CaptureDisplayLatency captureDisplay = m_Pacer->takeCaptureDisplayLatency();
+        if (captureDisplay.count != 0) {
+            counters.captureToDisplayLatency.count = captureDisplay.count;
+            counters.captureToDisplayLatency.sum = captureDisplay.sumUs / 1000.0;
+            counters.captureToDisplayLatency.min = (float)(captureDisplay.minUs / 1000.0);
+            counters.captureToDisplayLatency.max = (float)(captureDisplay.maxUs / 1000.0);
+        }
         counters.timestampReanchors = (float)frametime.timestampReanchors;
         counters.timestampStateValid = frametime.timestampStateValid;
         counters.timestampBufferMs = (float)(frametime.timestampBufferUs / 1000.0);
@@ -1579,38 +1592,21 @@ void FFmpegVideoDecoder::stringifyVideoStats(VIDEO_STATS& stats, char* output, i
         return;
     }
 
-    constexpr auto label = "End-to-End Latency (estimate)";
-    char footer[256];
-    int footerLength;
-    if (!captureTimingRequested()) {
-        footerLength = snprintf(footer, sizeof(footer), "%s: disabled\n", label);
+    const auto capture = captureTimingRequested() ?
+        m_Pacer->captureLatencyStats() : CaptureLatencyStats{};
+    std::optional<double> latencyToPresent;
+    if (stats.framesWithHostProcessingLatency && stats.receivedFrames &&
+            stats.decodedFrames && stats.renderedFrames) {
+        latencyToPresent = PerformanceStats::estimateLatencyToPresent(
+            stats.totalHostProcessingLatency / (stats.framesWithHostProcessingLatency * 10.0),
+            stats.lastRtt,
+            stats.totalReassemblyTimeUs / (stats.receivedFrames * 1000.0),
+            (stats.totalDecodeTimeUs + stats.totalDecodeHoldTimeUs) / (stats.decodedFrames * 1000.0),
+            stats.totalClientProcessingTimeUs / (stats.renderedFrames * 1000.0));
     }
-    else {
-        const auto capture = m_Pacer->captureLatencyStats();
-        // Round upward so one decimal place never understates the bound.
-        const double displayedBoundMs =
-            (capture.uncertaintyUs / 100 + (capture.uncertaintyUs % 100 != 0)) / 10.0;
-        if (!capture.valid) {
-            footerLength = snprintf(footer, sizeof(footer), "%s: unavailable\n", label);
-        }
-        else if (capture.displayKind == Vrr13::PresentationTimeKind::Unavailable) {
-            footerLength = snprintf(footer, sizeof(footer),
-                "%s: unavailable | Capture-to-submit (estimate) %.1f / %.1f ms (median / p95, timing ±%.1f ms)\n",
-                label, capture.medianUs / 1000.0, capture.p95Us / 1000.0,
-                displayedBoundMs);
-        }
-        else {
-            using Vrr13::PresentationTimeKind;
-            const char* endpoint = capture.displayKind == PresentationTimeKind::DisplayEvent ?
-                "platform-reported presentation" : "Gamescope predicted scanout";
-            footerLength = snprintf(footer, sizeof(footer),
-                "%s: %.1f / %.1f ms (%s, median / p95, timing ±%.1f ms, coverage %.0f%%)\n",
-                label, capture.medianUs / 1000.0, capture.p95Us / 1000.0, endpoint,
-                displayedBoundMs, 100.0 * capture.displayed / capture.eligible);
-        }
-    }
-
-    if (footerLength < 0 || footerLength >= int(sizeof(footer)) || footerLength >= length) {
+    const std::string footer = PerformanceStats::formatCaptureToDisplay(capture, latencyToPresent);
+    const int footerLength = static_cast<int>(footer.size());
+    if (footerLength >= length) {
         stringifyVideoStatsBody(stats, output, length, detailed);
         return;
     }
@@ -1620,7 +1616,7 @@ void FFmpegVideoDecoder::stringifyVideoStats(VIDEO_STATS& stats, char* output, i
     stringifyVideoStatsBody(stats, output, length - footerLength, detailed);
     const char* newline = strrchr(output, '\n');
     char* end = newline ? output + (newline - output) + 1 : output;
-    memcpy(end, footer, footerLength + 1);
+    memcpy(end, footer.c_str(), footerLength + 1);
 }
 
 void FFmpegVideoDecoder::stringifyVideoStatsBody(VIDEO_STATS& stats, char* output, int length, bool detailed)

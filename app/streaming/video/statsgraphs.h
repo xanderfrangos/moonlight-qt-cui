@@ -122,6 +122,9 @@ struct StatsGraphCounters {
     StatsGraphAccumulator presentationLateness;
     // Change in the presented frame interval from the previous one
     StatsGraphAccumulator presentedJerk;
+    // Host capture start to the display time the OS or compositor reported,
+    // for frames matched to both. Only measured values, never an estimate.
+    StatsGraphAccumulator captureToDisplayLatency;
 
     // Timestamp pacing; see PacerFrametimeStats. Signed where noted.
     StatsGraphAccumulator timestampLateness;
@@ -198,6 +201,9 @@ struct StatsGraphPoint {
     float presentationLatenessMs = 0;
     float presentationLatenessMinMs = 0;
     float presentationLatenessMaxMs = 0;
+    float captureToDisplayLatencyMs = 0;
+    float captureToDisplayLatencyMinMs = 0;
+    float captureToDisplayLatencyMaxMs = 0;
     float timestampLatenessMs = 0;
     float timestampLatenessMinMs = 0;
     float timestampLatenessMaxMs = 0;

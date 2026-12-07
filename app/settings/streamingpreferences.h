@@ -332,6 +332,8 @@ public:
         PG_TS_CORRECTION = 22,
         PG_TS_VBLANK = 23,
         PG_TS_RELEASE = 24,
+        // Needs capture timing from the host
+        PG_CAPTURE_TO_DISPLAY_LATENCY = 25,
     };
     Q_ENUM(PerformanceGraph)
 

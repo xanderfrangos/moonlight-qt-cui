@@ -2,14 +2,46 @@
 #include "../../app/streaming/video/performancestats.h"
 #include "../../app/streaming/video/ffmpeg-renderers/pacer/vrr/cadencedetection.h"
 #include <algorithm>
+#include <cmath>
 #include <iostream>
 
 using PerformanceStats::Snapshot;
 using PerformanceStats::formatVrr;
+using PerformanceStats::estimateLatencyToPresent;
+using PerformanceStats::formatCaptureToDisplay;
 static bool has(const std::string& text, const char* part) { return text.find(part) != std::string::npos; }
+
+// The HUD's last row: measured capture to display, or the labelled estimate
+static void testCaptureToDisplayRow()
+{
+    using Vrr13::PresentationTimeKind;
+    CaptureLatencyStats capture;
+    capture.valid = true;
+    capture.displayKind = PresentationTimeKind::DisplayEvent;
+    capture.medianUs = 23400;
+    capture.p95Us = 27900;
+    capture.uncertaintyUs = 510;
+    assert(formatCaptureToDisplay(capture, 40.0) ==
+           "Capture to display latency: 23.4 / 27.9 ms (median / p95, \xC2\xB1" "0.6 ms)\n");
+    capture.displayKind = PresentationTimeKind::DisplayEstimate;
+    assert(has(formatCaptureToDisplay(capture, std::nullopt), "\xC2\xB1" "0.6 ms, predicted scanout)\n"));
+
+    // Capture to submit only has no display time, so the estimate stands in
+    capture.displayKind = PresentationTimeKind::Unavailable;
+    const auto estimate = estimateLatencyToPresent(8.25, 12, 1.5, 2.0, 3.05);
+    assert(estimate && std::abs(*estimate - 20.8) < 1e-9);
+    assert(formatCaptureToDisplay(capture, estimate) == "Estimated latency to present: 20.8 ms\n");
+    assert(formatCaptureToDisplay(CaptureLatencyStats{}, std::nullopt) ==
+           "Estimated latency to present: N/A\n");
+    // No host latency or round trip yet
+    assert(!estimateLatencyToPresent(0, 12, 1.5, 2.0, 3.0));
+    assert(!estimateLatencyToPresent(8.25, 0, 1.5, 2.0, 3.0));
+}
 
 int main(int argc, char** argv)
 {
+    testCaptureToDisplayRow();
+
     Snapshot s;
     s.vrr = s.adaptive = true;
     s.bufferUs = 5700;

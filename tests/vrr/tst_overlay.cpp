@@ -615,6 +615,8 @@ void testCaptureLatency()
     latency.record(submission, 991000, 1000, 200, 0);
 
     using Vrr13::PresentationTimeKind;
+    // The graph only takes values matched to a display time
+    assert(latency.takeDisplayLatency().count == 0);
     const auto estimate = latency.stats(1020000);
     assert(estimate.valid && estimate.displayKind == PresentationTimeKind::Unavailable && estimate.medianUs == 14000);
     assert(estimate.p95Us == 18000 && estimate.eligible == 2);
@@ -651,6 +653,12 @@ void testCaptureLatency()
            presented.displayed == 2);
     assert(presented.medianUs == 25000 && presented.p95Us == 25000);
     assert(presented.uncertaintyUs == 270);
+    // The 32 ms prediction for frame 2 was taken in the same interval, but
+    // the graph never mixes it with the display events
+    const auto graphed = latency.takeDisplayLatency();
+    assert(graphed.kind == PresentationTimeKind::DisplayEvent && graphed.count == 2);
+    assert(graphed.minUs == 25000 && graphed.maxUs == 25000 && graphed.sumUs == 50000);
+    assert(latency.takeDisplayLatency().kind == PresentationTimeKind::Unavailable);
     submission.submissionId = 3;
     submission.submissionUs = 1026000;
     latency.record(submission, 991000, 1000, 200, 0); // Repeat the same host capture under a new present ID.
@@ -691,6 +699,18 @@ void testCaptureLatency()
     submission.submissionId = 3;
     latency.record(submission, 1, INT64_MIN, 200, 0);
     assert(latency.stats(6020000).eligible == 1);
+
+    // Compositor predictions are graphed when no display event arrived
+    CaptureLatency predicted;
+    submission.submissionId = 1;
+    submission.submissionUs = 1000000;
+    predicted.record(submission, 985000, 1000, 200, 0);
+    display.displayId = 1;
+    display.displayUs = 1012000;
+    predicted.record(display, 0, 0, 0, 50, PresentationTimeKind::DisplayEstimate);
+    const auto scanout = predicted.takeDisplayLatency();
+    assert(scanout.kind == PresentationTimeKind::DisplayEstimate && scanout.count == 1);
+    assert(scanout.minUs == 26000 && scanout.maxUs == 26000);
 }
 } // namespace
 

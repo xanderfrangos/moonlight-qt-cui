@@ -74,6 +74,10 @@ public:
 
     CaptureLatencyStats captureLatencyStats() const;
 
+    // Matched capture-to-display values since the last call, for the graph.
+    // Resets on read.
+    CaptureDisplayLatency takeCaptureDisplayLatency();
+
     bool isVrrActive() const;
 
     // Whether frames are paced to their host timestamps. It and VRR are

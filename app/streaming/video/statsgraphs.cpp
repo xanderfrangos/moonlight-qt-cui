@@ -279,6 +279,9 @@ void StatsGraphs::appendSample(const StatsGraphCounters& counters, double interv
     applyPerFrame(counters.presentationLateness, previous.presentationLatenessMs, 0,
                   point.presentationLatenessMs, point.presentationLatenessMinMs,
                   point.presentationLatenessMaxMs);
+    applyPerFrame(counters.captureToDisplayLatency, previous.captureToDisplayLatencyMs, 0,
+                  point.captureToDisplayLatencyMs, point.captureToDisplayLatencyMinMs,
+                  point.captureToDisplayLatencyMaxMs);
     applyPerFrame(counters.presentedJerk, previous.presentedJerkMs, 0,
                   point.presentedJerkMs, point.presentedJerkMinMs, point.presentedJerkMaxMs);
     applyPerFrame(counters.timestampLateness, previous.timestampLatenessMs, 0,

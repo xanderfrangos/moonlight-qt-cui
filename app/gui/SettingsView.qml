@@ -4647,6 +4647,9 @@ Flickable {
                                             return vrr
                                         case StreamingPreferences.PG_PRESENTATION_LATENESS:
                                             return !vrr
+                                        // Timestamp Pacing doesn't record display times
+                                        case StreamingPreferences.PG_CAPTURE_TO_DISPLAY_LATENCY:
+                                            return !StreamingPreferences.timestampPacing
                                         case StreamingPreferences.PG_TS_BUFFER:
                                         case StreamingPreferences.PG_TS_SMOOTHNESS:
                                         case StreamingPreferences.PG_TS_SCHEDULE_ERROR:
