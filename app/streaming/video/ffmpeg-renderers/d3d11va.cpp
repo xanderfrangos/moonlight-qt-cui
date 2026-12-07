@@ -2146,7 +2146,12 @@ void D3D11VARenderer::bindPyroWaveRenderState(AVFrame* frame)
 {
     const bool frameChanged = hasFrameFormatChanged(frame);
     bindVideoVertexBuffer(frameChanged, frame);
-    bindColorConversion(frameChanged, frame);
+    // Dither in the color conversion only when no scaler pass follows, the
+    // same choice drawVideoPlanes() makes when it binds again
+    const bool pq = frame->color_trc == AVCOL_TRC_SMPTE2084;
+    const bool scaled = (m_Downscaler && m_Downscaler->active()) ||
+                        (m_Upscaler && m_Upscaler->active() && (!pq || m_Upscaler->handlesPq()));
+    bindColorConversion(frameChanged, frame, !scaled);
 }
 
 void D3D11VARenderer::prepareBeforeDecodeReady(AVFrame* frame)
@@ -2173,8 +2178,8 @@ void D3D11VARenderer::prepareBeforeDecodeReady(AVFrame* frame)
 
 bool D3D11VARenderer::renderPyroWaveVideo(AVFrame* frame, PyroWaveFrameRef* ref)
 {
-    const bool renderStateBound = m_PyroWaveSetupFence != 0 &&
-        m_PyroWaveSetupFence == ref->decodeFenceValue && m_VideoVertexBuffer;
+    // drawVideoPlanes() binds the render state again, so a setup done ahead
+    // of decode readiness only needs clearing here
     m_PyroWaveSetupFence = 0;
     const auto* views = m_PyroWaveSurfaces ? m_PyroWaveSurfaces->planeViews(ref->surface) : nullptr;
     if (views == nullptr) {
