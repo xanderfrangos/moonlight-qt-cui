@@ -37,7 +37,7 @@
 // How long the Guide button is held when the gamepad menu sends it. A momentary
 // press tends to be swallowed somewhere between the host's virtual pad and
 // whatever is listening for it.
-#define GUIDE_BUTTON_HOLD_DURATION 100
+#define GUIDE_BUTTON_HOLD_DURATION 300
 
 // How long Select or Start must be held on its own to open the gamepad menu,
 // when that is how the menu is opened
@@ -87,6 +87,14 @@ SdlInputHandler::findStateForGamepad(SDL_JoystickID id)
 void SdlInputHandler::sendGamepadState(GamepadState* state)
 {
     SDL_assert(m_GamepadMask == 0x1 || m_MultiController);
+
+    // While the gamepad menu's Guide press is held, any other update for that
+    // controller (letting go of the button that picked the menu item, a stick
+    // twitch) would release Guide early. The release timer sends the real
+    // state once the press is over.
+    if (m_GuideButtonHeld && state->index == m_GuideButtonGamepadIndex) {
+        return;
+    }
 
     int buttons = hostButtons(state);
 
@@ -359,6 +367,7 @@ Uint32 SdlInputHandler::releaseGuideButtonTimerCallback(Uint32, void* param)
 
     // Release the Guide button, then hand the host back whatever is actually
     // held down now that our synthetic press is over.
+    me->m_GuideButtonHeld = false;
     LiSendMultiControllerEvent(me->m_GuideButtonGamepadIndex, me->m_GamepadMask,
                                0, 0, 0, 0, 0, 0, 0);
     me->sendAllGamepadStates();
@@ -369,6 +378,7 @@ Uint32 SdlInputHandler::releaseGuideButtonTimerCallback(Uint32, void* param)
 void SdlInputHandler::sendGuideButtonPress(short gamepadIndex)
 {
     m_GuideButtonGamepadIndex = gamepadIndex;
+    m_GuideButtonHeld = true;
 
     // Send the Guide button by itself. Anything the user is still holding from
     // working the menu is masked out, so the host sees a clean press rather than

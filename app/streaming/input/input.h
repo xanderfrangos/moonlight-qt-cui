@@ -7,6 +7,7 @@
 #include "dualsensetriggers.h"
 #include "steamcontroller/steamcontrollersdl.h"
 
+#include <atomic>
 #include <memory>
 
 class SteamControllerHost;
@@ -340,6 +341,7 @@ private:
 
     SDL_TimerID m_GuideButtonTimer;
     short m_GuideButtonGamepadIndex;
+    std::atomic<bool> m_GuideButtonHeld;
 
     SDL_TouchFingerEvent m_TouchDownEvent[MAX_FINGERS];
     SDL_TimerID m_LeftButtonReleaseTimer;

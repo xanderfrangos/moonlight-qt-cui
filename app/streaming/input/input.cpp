@@ -36,6 +36,7 @@ SdlInputHandler::SdlInputHandler(StreamingPreferences& prefs, int streamWidth, i
       m_DisabledTouchFeedback(false),
       m_GuideButtonTimer(0),
       m_GuideButtonGamepadIndex(0),
+      m_GuideButtonHeld(false),
       m_LeftButtonReleaseTimer(0),
       m_RightButtonReleaseTimer(0),
       m_DragTimer(0),
