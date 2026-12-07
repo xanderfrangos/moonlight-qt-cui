@@ -35,6 +35,7 @@ QtObject {
     property int vrrHistorySeconds: 120
     property int vrrToleranceUs: 500
     property bool smoothVrrFrameTiming: true
+    property bool ultraLowLatencyVrr: false
 
     property var hostOverrides: ({})
     property var appOverrides: ({})

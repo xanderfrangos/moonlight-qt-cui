@@ -331,6 +331,20 @@ private slots:
         app.reset(StreamingPreferences::createForHost(uuid, appId));
         QVERIFY(app == nullptr);
     }
+    // Ultra Low Latency is part of a PC's V-Sync and pacing override
+    void ultraLowLatencyHostOverride()
+    {
+        const QString uuid = "cdef-host";
+        StreamingPreferences::setHostOverrides(uuid, {
+            { "vsync", QVariantMap{ { "vsync", true }, { "vrr", true }, { "ultraLowLatencyVrr", true } } },
+        });
+        QCOMPARE(StreamingPreferences::getHostOverrides(uuid).value("vsync").toMap()
+                     .value("ultraLowLatencyVrr").toBool(), true);
+        std::unique_ptr<StreamingPreferences> host(StreamingPreferences::createForHost(uuid));
+        QVERIFY(host != nullptr);
+        QVERIFY(host->enableVrr);
+        QVERIFY(host->ultraLowLatencyVrr);
+    }
     // Only the changed setting is written, so options the command line put in
     // the global preferences for one stream aren't saved along with it
     void streamSettingSavesOnlyThatSetting()

@@ -399,6 +399,7 @@ void StreamCommandLineParser::parse(const QStringList &args, StreamingPreference
     parser.addValueOption("resolution", "custom <width>x<height> resolution");
     parser.addToggleOption("vsync", "V-Sync");
     parser.addToggleOption("vrr", "VRR");
+    parser.addToggleOption("ultra-low-latency", "Ultra Low Latency in VRR Pacing Mode");
     parser.addToggleOption("vrr-smooth-frame-timing", "VRR frame timing smoothing");
     parser.addToggleOption("timestamp-pacing", "frame pacing to smoothed host timestamps (not with VRR)");
     parser.addValueOption("fps", "FPS");
@@ -517,6 +518,8 @@ void StreamCommandLineParser::parse(const QStringList &args, StreamingPreference
     // command-line settings.  It must not persist a CLI choice back to the
     // normal settings UI.
     preferences->enableVrr = parser.getToggleOptionValue("vrr", preferences->enableVrr);
+    preferences->ultraLowLatencyVrr = parser.getToggleOptionValue(
+        "ultra-low-latency", preferences->ultraLowLatencyVrr);
     preferences->smoothVrrFrameTiming = parser.getToggleOptionValue(
         "vrr-smooth-frame-timing", preferences->smoothVrrFrameTiming);
 

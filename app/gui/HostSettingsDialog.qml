@@ -63,6 +63,7 @@ NavigableDialog {
     property bool vsyncEnabled: true
     property bool framePacing: false
     property bool vrrEnabled: false
+    property bool ultraLowLatencyVrr: false
     property bool timestampPacing: false
     property int timestampSmoothing: 1
     property int vrrLatencyMode: 1
@@ -117,7 +118,7 @@ NavigableDialog {
         return on ? qsTr("On") : qsTr("Off")
     }
 
-    function vsyncSummary(vsync, pacing, vrr, timestamps) {
+    function vsyncSummary(vsync, pacing, vrr, timestamps, ultraLowLatency) {
         var parts = []
         if (!SystemProperties.isGamescope) {
             parts.push(vsync ? qsTr("V-Sync on") : qsTr("V-Sync off"))
@@ -130,7 +131,7 @@ NavigableDialog {
                 parts.push(qsTr("frame pacing"))
             }
             if ((vsync || SystemProperties.isGamescope) && vrr) {
-                parts.push(qsTr("VRR"))
+                parts.push(ultraLowLatency ? qsTr("VRR, Ultra Low Latency") : qsTr("VRR"))
             }
         }
         if (parts.length === 0) {
@@ -178,6 +179,7 @@ NavigableDialog {
             vsyncEnabled = value("vsync", dialog.basePrefs.enableVsync)
             framePacing = value("framePacing", dialog.basePrefs.framePacing)
             vrrEnabled = value("vrr", dialog.basePrefs.enableVrr)
+            ultraLowLatencyVrr = value("ultraLowLatencyVrr", dialog.basePrefs.ultraLowLatencyVrr)
             timestampPacing = value("timestampPacing", dialog.basePrefs.timestampPacing)
             timestampSmoothing = value("timestampSmoothing", dialog.basePrefs.timestampSmoothing)
             vrrLatencyMode = value("vrrLatencyMode", dialog.basePrefs.vrrLatencyMode)
@@ -244,6 +246,7 @@ NavigableDialog {
                 "vsync": vsyncEnabled,
                 "framePacing": framePacing,
                 "vrr": vrrEnabled && !timestampPacing,
+                "ultraLowLatencyVrr": ultraLowLatencyVrr,
                 "timestampPacing": timestampPacing,
                 "timestampSmoothing": timestampSmoothing,
                 "vrrLatencyMode": vrrLatencyMode,
@@ -741,7 +744,8 @@ NavigableDialog {
                 Layout.fillWidth: true
                 title: qsTr("V-Sync and pacing")
                 globalText: dialog.vsyncSummary(dialog.basePrefs.enableVsync, dialog.basePrefs.framePacing,
-                                                dialog.basePrefs.enableVrr, dialog.basePrefs.timestampPacing)
+                                                dialog.basePrefs.enableVrr, dialog.basePrefs.timestampPacing,
+                                                dialog.basePrefs.ultraLowLatencyVrr)
                 overridden: dialog.vsyncOn
                 onResetRequested: dialog.resetGroup("vsync")
 
@@ -794,6 +798,20 @@ NavigableDialog {
                         dialog.vsyncOn = true
                         dialog.vrrEnabled = checked
                         checked = Qt.binding(function() { return dialog.vrrEnabled && !dialog.timestampPacing })
+                    }
+                }
+
+                CheckBox {
+                    objectName: "ultraLowLatencyCheckBox"
+                    Layout.fillWidth: true
+                    visible: dialog.effectiveVrr
+                    text: qsTr("Ultra Low Latency")
+                    hoverEnabled: !SystemProperties.hoverEffectsDisabled
+                    checked: dialog.ultraLowLatencyVrr
+                    onToggled: {
+                        dialog.vsyncOn = true
+                        dialog.ultraLowLatencyVrr = checked
+                        checked = Qt.binding(function() { return dialog.ultraLowLatencyVrr })
                     }
                 }
 

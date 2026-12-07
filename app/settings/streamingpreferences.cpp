@@ -142,6 +142,7 @@ static const struct HostOverrideKey {
     { "vsync", "vsync", true },
     { "vsync", "framePacing", true },
     { "vsync", "vrr", true },
+    { "vsync", "ultraLowLatencyVrr", true },
     { "vsync", "timestampPacing", true },
     { "vsync", "timestampSmoothing", false },
     { "vsync", "vrrLatencyMode", false },
@@ -1173,6 +1174,7 @@ void StreamingPreferences::applyHostOverrides(const QVariantMap& overrides)
         enableVsync = vsync.value("vsync", enableVsync).toBool();
         framePacing = vsync.value("framePacing", framePacing).toBool();
         enableVrr = vsync.value("vrr", enableVrr).toBool();
+        ultraLowLatencyVrr = vsync.value("ultraLowLatencyVrr", ultraLowLatencyVrr).toBool();
         m_TimestampPacing.enabled = vsync.value("timestampPacing", m_TimestampPacing.enabled).toBool();
         m_TimestampPacing.smoothing = vsync.value("timestampSmoothing", m_TimestampPacing.smoothing).toInt();
         m_TimestampPacing = m_TimestampPacing.resolved();
