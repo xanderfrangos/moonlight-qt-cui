@@ -50,7 +50,7 @@
                 },
                 {
                     "type": "patch",
-                    "path": "../../app/deploy/linux/appimage/libplacebo-disable-internally-synchronized-queues.patch"
+                    "path": "libplacebo-disable-internally-synchronized-queues.patch"
                 }
             ],
             "cleanup": [

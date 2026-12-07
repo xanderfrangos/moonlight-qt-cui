@@ -12,7 +12,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = Path('packaging/flatpak/com.moonlight_stream.Moonlight.json')
-PATCH = Path('app/deploy/linux/appimage/libplacebo-disable-internally-synchronized-queues.patch')
+PATCH = Path('packaging/flatpak/libplacebo-disable-internally-synchronized-queues.patch')
 
 
 class FlatpakPatchStagingTests(unittest.TestCase):
@@ -29,6 +29,7 @@ class FlatpakPatchStagingTests(unittest.TestCase):
                 self.assertIsNotNone(match)
                 source = 'a' * 40
                 env = dict(os.environ, SOURCE_SHA=source, GITHUB_SHA=source,
+                           GITHUB_SERVER_URL='https://github.com', GITHUB_REPOSITORY='owner/moonlight-qt',
                            CI_VERSION='6.2.0-daily.195')
                 subprocess.run([sys.executable, '-c', textwrap.dedent(match[1])],
                                cwd=root, env=env, check=True)
