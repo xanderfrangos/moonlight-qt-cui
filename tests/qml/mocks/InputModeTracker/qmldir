@@ -1,0 +1,2 @@
+module InputModeTracker
+singleton InputModeTracker 1.0 InputModeTracker.qml

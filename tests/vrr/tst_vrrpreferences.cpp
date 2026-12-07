@@ -304,6 +304,33 @@ private slots:
         QCOMPARE(QSettings().value("bitrate").toInt(), globalDefault);
         QCOMPARE(QSettings().value("autoadjustbitrate").toBool(), true);
     }
+    // Use PC setting and Use global setting drop an override, so the app
+    // falls back to its PC's setting and then to the global one
+    void clearedOverridesFallBack()
+    {
+        const QString uuid = "89ab-host";
+        const int appId = 42;
+        auto fps = [](int value) {
+            return QVariantMap{ { "fps", value }, { "native", false }, { "recommended", false } };
+        };
+        StreamingPreferences::setHostOverrides(uuid, { { "fps", fps(120) } });
+        StreamingPreferences::setAppOverrides(uuid, appId, { { "fps", fps(30) } });
+
+        std::unique_ptr<StreamingPreferences> app(StreamingPreferences::createForHost(uuid, appId));
+        QVERIFY(app != nullptr);
+        QCOMPARE(app->fps, 30);
+
+        StreamingPreferences::setAppOverrides(uuid, appId, {});
+        QVERIFY(StreamingPreferences::getAppOverrides(uuid, appId).isEmpty());
+        app.reset(StreamingPreferences::createForHost(uuid, appId));
+        QVERIFY(app != nullptr);
+        QCOMPARE(app->fps, 120);
+
+        StreamingPreferences::setHostOverrides(uuid, {});
+        QVERIFY(StreamingPreferences::getHostOverrides(uuid).isEmpty());
+        app.reset(StreamingPreferences::createForHost(uuid, appId));
+        QVERIFY(app == nullptr);
+    }
     // Only the changed setting is written, so options the command line put in
     // the global preferences for one stream aren't saved along with it
     void streamSettingSavesOnlyThatSetting()

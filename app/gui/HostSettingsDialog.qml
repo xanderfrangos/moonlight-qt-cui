@@ -12,8 +12,10 @@ import TvTheme 1.0
 
 // Settings a PC streams with in place of the global ones, or an app on a PC
 // streams with in place of the PC's. Each setting either uses the global (or
-// the PC's) setting or overrides it for this PC (or app). Changes are edited
-// here and only saved with Save.
+// the PC's) setting or overrides it for this PC (or app). Its controls always
+// show the value a stream would use; changing one overrides that setting, and
+// the setting's "Use global setting" button drops the override. Changes are
+// edited here and only saved with Save.
 NavigableDialog {
     id: dialog
 
@@ -40,7 +42,7 @@ NavigableDialog {
     height: Math.min(implicitHeight, (Overlay.overlay ? Overlay.overlay.height : 1080) - (SystemProperties.tvMode ? 2 * TvTheme.spacingXLarge : 40))
 
     // The overrides being edited. A setting that isn't overridden keeps the
-    // global value here, so turning its override on starts from it.
+    // global (or PC's) value here, which its controls show.
     property bool resolutionOn: false
     property int resolutionWidth: 0
     property int resolutionHeight: 0
@@ -137,55 +139,90 @@ NavigableDialog {
         return parts.join(", ")
     }
 
+    // Fills one setting's values from its saved override, or from the global
+    // (or PC's) settings when there is none
+    function loadGroup(group, saved) {
+        var values = saved[group]
+        var on = values !== undefined
+        function value(key, fallback) {
+            return on && values[key] !== undefined ? values[key] : fallback
+        }
+
+        switch (group) {
+        case "resolution":
+            resolutionOn = on
+            resolutionWidth = value("width", dialog.basePrefs.width)
+            resolutionHeight = value("height", dialog.basePrefs.height)
+            resolutionNative = value("native", dialog.basePrefs.nativeResolution)
+            break
+        case "fps":
+            fpsOn = on
+            fpsValue = value("fps", dialog.basePrefs.fps)
+            fpsNative = value("native", dialog.basePrefs.nativeFps)
+            fpsRecommended = value("recommended", dialog.basePrefs.recommendedFps)
+            break
+        case "hdr":
+            hdrOn = on
+            hdrEnabled = value("enabled", dialog.basePrefs.enableHdr)
+            break
+        case "yuv444":
+            yuv444On = on
+            yuv444Enabled = value("enabled", dialog.basePrefs.enableYUV444)
+            break
+        case "codec":
+            codecOn = on
+            codecValue = value("value", dialog.basePrefs.videoCodecConfig)
+            break
+        case "vsync":
+            vsyncOn = on
+            vsyncEnabled = value("vsync", dialog.basePrefs.enableVsync)
+            framePacing = value("framePacing", dialog.basePrefs.framePacing)
+            vrrEnabled = value("vrr", dialog.basePrefs.enableVrr)
+            timestampPacing = value("timestampPacing", dialog.basePrefs.timestampPacing)
+            timestampSmoothing = value("timestampSmoothing", dialog.basePrefs.timestampSmoothing)
+            vrrLatencyMode = value("vrrLatencyMode", dialog.basePrefs.vrrLatencyMode)
+            vrrBufferPerMille = value("vrrBufferPerMille", dialog.basePrefs.vrrBufferPerMille)
+            vrrTargetHundredths = value("vrrTargetHundredths", dialog.basePrefs.vrrTargetHundredths)
+            vrrHistorySeconds = value("vrrHistorySeconds", dialog.basePrefs.vrrHistorySeconds)
+            vrrToleranceUs = value("vrrToleranceUs", dialog.basePrefs.vrrToleranceUs)
+            smoothVrrFrameTiming = value("smoothVrrFrameTiming", dialog.basePrefs.smoothVrrFrameTiming)
+            break
+        case "bitrate":
+            bitrateOn = on
+            bitrateKbps = value("kbps", bitrateWithoutOverride)
+            break
+        }
+    }
+
     function load() {
         // An app's settings start from its PC's
         basePrefs = forApp ? (StreamingPreferences.createForHost(uuid) || StreamingPreferences) : StreamingPreferences
 
         var saved = forApp ? StreamingPreferences.getAppOverrides(uuid, appId) : StreamingPreferences.getHostOverrides(uuid)
-        function value(group, key, fallback) {
-            var values = saved[group]
-            return values !== undefined && values[key] !== undefined ? values[key] : fallback
+        // The bitrate is loaded after the settings it depends on
+        var groups = ["resolution", "fps", "hdr", "yuv444", "codec", "vsync", "bitrate"]
+        for (var i = 0; i < groups.length; i++) {
+            loadGroup(groups[i], saved)
         }
-
-        resolutionOn = saved.resolution !== undefined
-        resolutionWidth = value("resolution", "width", dialog.basePrefs.width)
-        resolutionHeight = value("resolution", "height", dialog.basePrefs.height)
-        resolutionNative = value("resolution", "native", dialog.basePrefs.nativeResolution)
-
-        fpsOn = saved.fps !== undefined
-        fpsValue = value("fps", "fps", dialog.basePrefs.fps)
-        fpsNative = value("fps", "native", dialog.basePrefs.nativeFps)
-        fpsRecommended = value("fps", "recommended", dialog.basePrefs.recommendedFps)
-
-        hdrOn = saved.hdr !== undefined
-        hdrEnabled = value("hdr", "enabled", dialog.basePrefs.enableHdr)
-
-        yuv444On = saved.yuv444 !== undefined
-        yuv444Enabled = value("yuv444", "enabled", dialog.basePrefs.enableYUV444)
-
-        codecOn = saved.codec !== undefined
-        codecValue = value("codec", "value", dialog.basePrefs.videoCodecConfig)
-
-        vsyncOn = saved.vsync !== undefined
-        vsyncEnabled = value("vsync", "vsync", dialog.basePrefs.enableVsync)
-        framePacing = value("vsync", "framePacing", dialog.basePrefs.framePacing)
-        vrrEnabled = value("vsync", "vrr", dialog.basePrefs.enableVrr)
-        timestampPacing = value("vsync", "timestampPacing", dialog.basePrefs.timestampPacing)
-        timestampSmoothing = value("vsync", "timestampSmoothing", dialog.basePrefs.timestampSmoothing)
-        vrrLatencyMode = value("vsync", "vrrLatencyMode", dialog.basePrefs.vrrLatencyMode)
-        vrrBufferPerMille = value("vsync", "vrrBufferPerMille", dialog.basePrefs.vrrBufferPerMille)
-        vrrTargetHundredths = value("vsync", "vrrTargetHundredths", dialog.basePrefs.vrrTargetHundredths)
-        vrrHistorySeconds = value("vsync", "vrrHistorySeconds", dialog.basePrefs.vrrHistorySeconds)
-        vrrToleranceUs = value("vsync", "vrrToleranceUs", dialog.basePrefs.vrrToleranceUs)
-        smoothVrrFrameTiming = value("vsync", "smoothVrrFrameTiming", dialog.basePrefs.smoothVrrFrameTiming)
-
-        // Loaded after the settings it depends on
-        bitrateOn = saved.bitrate !== undefined
-        bitrateKbps = value("bitrate", "kbps", bitrateWithoutOverride)
 
         resolutionComboBox.rebuild()
         fpsComboBox.rebuild()
         codecComboBox.select()
+    }
+
+    // Use global setting (or Use PC setting): drops the override and shows
+    // the setting it falls back to
+    function resetGroup(group) {
+        loadGroup(group, {})
+        if (group === "resolution") {
+            resolutionComboBox.rebuild()
+        }
+        else if (group === "fps") {
+            fpsComboBox.rebuild()
+        }
+        else if (group === "codec") {
+            codecComboBox.select()
+        }
     }
 
     function save() {
@@ -238,6 +275,16 @@ NavigableDialog {
         }
     }
 
+    // A bitrate that isn't overridden follows the settings it depends on
+    onBitrateWithoutOverrideChanged: {
+        if (!bitrateOn) {
+            bitrateKbps = bitrateWithoutOverride
+        }
+    }
+
+    // Dragging the slider replaces its binding, so keep it in step
+    onBitrateKbpsChanged: bitrateSlider.value = bitrateKbps
+
     onAboutToShow: load()
 
     onOpened: {
@@ -245,7 +292,7 @@ NavigableDialog {
         SdlGamepadKeyNavigation.setUiNavMode(true)
         flickable.contentY = 0
         // Only show the focus cue when the gamepad or keyboard opened it
-        resolutionRow.overrideSwitch.forceActiveFocus(InputModeTracker.gamepadActive ? Qt.TabFocusReason : Qt.OtherFocusReason)
+        resolutionComboBox.forceActiveFocus(InputModeTracker.gamepadActive ? Qt.TabFocusReason : Qt.OtherFocusReason)
     }
 
     onClosed: SdlGamepadKeyNavigation.setUiNavMode(false)
@@ -326,7 +373,7 @@ NavigableDialog {
                 globalText: dialog.basePrefs.nativeResolution ? qsTr("Native") :
                                 qsTr("%1x%2").arg(dialog.basePrefs.width).arg(dialog.basePrefs.height)
                 overridden: dialog.resolutionOn
-                onOverrideToggled: function(on) { dialog.resolutionOn = on }
+                onResetRequested: dialog.resetGroup("resolution")
 
                 AutoResizingComboBox {
                     id: resolutionComboBox
@@ -419,6 +466,7 @@ NavigableDialog {
 
                     onActivated: {
                         var choice = resolutionModel.get(currentIndex)
+                        dialog.resolutionOn = true
                         dialog.resolutionNative = choice.native
                         if (!choice.custom) {
                             dialog.resolutionWidth = choice.w
@@ -442,6 +490,7 @@ NavigableDialog {
                         inputMethodHints: Qt.ImhDigitsOnly
                         validator: IntValidator { bottom: 256; top: 8192 }
                         Accessible.name: qsTr("Custom width")
+                        onTextEdited: dialog.resolutionOn = true
                         onTextChanged: {
                             if (acceptableInput && resolutionComboBox.customSelected) {
                                 dialog.resolutionWidth = parseInt(text)
@@ -462,6 +511,7 @@ NavigableDialog {
                         inputMethodHints: Qt.ImhDigitsOnly
                         validator: IntValidator { bottom: 256; top: 8192 }
                         Accessible.name: qsTr("Custom height")
+                        onTextEdited: dialog.resolutionOn = true
                         onTextChanged: {
                             if (acceptableInput && resolutionComboBox.customSelected) {
                                 dialog.resolutionHeight = parseInt(text)
@@ -480,7 +530,7 @@ NavigableDialog {
                             dialog.basePrefs.recommendedFps ? qsTr("Recommended") :
                             qsTr("%1 FPS").arg(dialog.basePrefs.fps)
                 overridden: dialog.fpsOn
-                onOverrideToggled: function(on) { dialog.fpsOn = on }
+                onResetRequested: dialog.resetGroup("fps")
 
                 AutoResizingComboBox {
                     id: fpsComboBox
@@ -574,6 +624,7 @@ NavigableDialog {
 
                     onActivated: {
                         var choice = fpsModel.get(currentIndex)
+                        dialog.fpsOn = true
                         dialog.fpsNative = choice.native
                         dialog.fpsRecommended = choice.recommended
                         if (!choice.custom) {
@@ -592,6 +643,7 @@ NavigableDialog {
                     inputMethodHints: Qt.ImhDigitsOnly
                     validator: IntValidator { bottom: 10; top: 9999 }
                     Accessible.name: qsTr("Custom frame rate")
+                    onTextEdited: dialog.fpsOn = true
                     onTextChanged: {
                         if (acceptableInput && fpsComboBox.customSelected) {
                             dialog.fpsValue = parseInt(text)
@@ -604,18 +656,14 @@ NavigableDialog {
             HostSettingRow {
                 forApp: dialog.forApp
                 Layout.fillWidth: true
+                objectName: "bitrateRow"
                 title: qsTr("Video bitrate")
                 globalText: dialog.bitrateFollowsSettings ?
                                 (dialog.forApp ? qsTr("Automatic, %1 Mbps for this app's settings") :
                                                  qsTr("Automatic, %1 Mbps for this PC's settings")).arg(dialog.bitrateWithoutOverride / 1000.0) :
                                 qsTr("%1 Mbps").arg(dialog.basePrefs.bitrateKbps / 1000.0)
                 overridden: dialog.bitrateOn
-                onOverrideToggled: function(on) {
-                    if (on) {
-                        dialog.bitrateKbps = dialog.bitrateWithoutOverride
-                    }
-                    dialog.bitrateOn = on
-                }
+                onResetRequested: dialog.resetGroup("bitrate")
 
                 Label {
                     Layout.fillWidth: true
@@ -629,6 +677,7 @@ NavigableDialog {
 
                     NavigableSlider {
                         id: bitrateSlider
+                        objectName: "bitrateSlider"
                         Layout.fillWidth: true
                         hoverEnabled: !SystemProperties.hoverEffectsDisabled
                         stepSize: dialog.effectivePyroWave ? 5000 : 500
@@ -636,7 +685,10 @@ NavigableDialog {
                         to: dialog.effectivePyroWave ? 3000000 : (dialog.basePrefs.unlockBitrate ? 500000 : 150000)
                         snapMode: "SnapOnRelease"
                         value: dialog.bitrateKbps
-                        onMoved: dialog.bitrateKbps = Math.round(value / stepSize) * stepSize
+                        onMoved: {
+                            dialog.bitrateOn = true
+                            dialog.bitrateKbps = Math.round(value / stepSize) * stepSize
+                        }
                         Accessible.name: qsTr("Video bitrate")
                     }
 
@@ -644,7 +696,10 @@ NavigableDialog {
                         text: qsTr("Use Default (%1 Mbps)").arg(dialog.defaultBitrate() / 1000.0)
                         enabled: dialog.bitrateKbps !== dialog.defaultBitrate()
                         hoverEnabled: !SystemProperties.hoverEffectsDisabled
-                        onClicked: dialog.bitrateKbps = dialog.defaultBitrate()
+                        onClicked: {
+                            dialog.bitrateOn = true
+                            dialog.bitrateKbps = dialog.defaultBitrate()
+                        }
                     }
                 }
             }
@@ -652,18 +707,24 @@ NavigableDialog {
             HostSettingRow {
                 forApp: dialog.forApp
                 Layout.fillWidth: true
+                objectName: "hdrRow"
                 title: qsTr("HDR")
                 globalText: dialog.onOff(dialog.basePrefs.enableHdr)
                 overridden: dialog.hdrOn
-                onOverrideToggled: function(on) { dialog.hdrOn = on }
+                onResetRequested: dialog.resetGroup("hdr")
 
                 CheckBox {
+                    objectName: "hdrCheckBox"
                     Layout.fillWidth: true
                     text: qsTr("Enable HDR / 10-bit color")
                     hoverEnabled: !SystemProperties.hoverEffectsDisabled
                     enabled: SystemProperties.supportsHdr
                     checked: dialog.hdrEnabled
-                    onToggled: dialog.hdrEnabled = checked
+                    onToggled: {
+                        dialog.hdrOn = true
+                        dialog.hdrEnabled = checked
+                        checked = Qt.binding(function() { return dialog.hdrEnabled })
+                    }
                 }
 
                 Label {
@@ -682,7 +743,7 @@ NavigableDialog {
                 globalText: dialog.vsyncSummary(dialog.basePrefs.enableVsync, dialog.basePrefs.framePacing,
                                                 dialog.basePrefs.enableVrr, dialog.basePrefs.timestampPacing)
                 overridden: dialog.vsyncOn
-                onOverrideToggled: function(on) { dialog.vsyncOn = on }
+                onResetRequested: dialog.resetGroup("vsync")
 
                 // Gamescope owns V-Sync, and Moonlight has no V-sync source
                 // to pace frames by there
@@ -700,7 +761,11 @@ NavigableDialog {
                     text: qsTr("V-Sync")
                     hoverEnabled: !SystemProperties.hoverEffectsDisabled
                     checked: dialog.vsyncEnabled
-                    onToggled: dialog.vsyncEnabled = checked
+                    onToggled: {
+                        dialog.vsyncOn = true
+                        dialog.vsyncEnabled = checked
+                        checked = Qt.binding(function() { return dialog.vsyncEnabled })
+                    }
                 }
 
                 CheckBox {
@@ -711,7 +776,11 @@ NavigableDialog {
                     // Timestamp pacing replaces it
                     enabled: dialog.vsyncEnabled && !dialog.timestampPacing
                     checked: dialog.vsyncEnabled && dialog.framePacing
-                    onToggled: dialog.framePacing = checked
+                    onToggled: {
+                        dialog.vsyncOn = true
+                        dialog.framePacing = checked
+                        checked = Qt.binding(function() { return dialog.vsyncEnabled && dialog.framePacing })
+                    }
                 }
 
                 CheckBox {
@@ -721,7 +790,11 @@ NavigableDialog {
                     // VRR and timestamp pacing are mutually exclusive
                     enabled: dialog.effectiveVsync && !dialog.timestampPacing
                     checked: dialog.vrrEnabled && !dialog.timestampPacing
-                    onToggled: dialog.vrrEnabled = checked
+                    onToggled: {
+                        dialog.vsyncOn = true
+                        dialog.vrrEnabled = checked
+                        checked = Qt.binding(function() { return dialog.vrrEnabled && !dialog.timestampPacing })
+                    }
                 }
 
                 CheckBox {
@@ -730,11 +803,13 @@ NavigableDialog {
                     hoverEnabled: !SystemProperties.hoverEffectsDisabled
                     checked: dialog.timestampPacing
                     onToggled: {
+                        dialog.vsyncOn = true
                         // Turning it on also turns VRR off
                         dialog.timestampPacing = checked
                         if (checked) {
                             dialog.vrrEnabled = false
                         }
+                        checked = Qt.binding(function() { return dialog.timestampPacing })
                     }
                 }
 
@@ -743,7 +818,10 @@ NavigableDialog {
                     visible: dialog.timestampPacing
                     smoothing: dialog.timestampSmoothing
                     vsyncEnabled: dialog.effectiveVsync
-                    onSmoothingEdited: function(value) { dialog.timestampSmoothing = value }
+                    onSmoothingEdited: function(value) {
+                        dialog.vsyncOn = true
+                        dialog.timestampSmoothing = value
+                    }
                 }
 
                 VrrTimingSettings {
@@ -755,6 +833,7 @@ NavigableDialog {
                     toleranceUs: dialog.vrrToleranceUs
                     onPresetPicked: function(mode) {
                         var preset = StreamingPreferences.getVrrPreset(mode)
+                        dialog.vsyncOn = true
                         dialog.vrrLatencyMode = mode
                         dialog.vrrBufferPerMille = preset.bufferPerMille
                         dialog.vrrTargetHundredths = preset.targetHundredths
@@ -762,10 +841,22 @@ NavigableDialog {
                         dialog.vrrToleranceUs = preset.toleranceUs
                     }
                     // Same limits as the global settings
-                    onBufferEdited: function(value) { dialog.vrrBufferPerMille = Math.max(250, Math.min(4000, value)) }
-                    onTargetEdited: function(value) { dialog.vrrTargetHundredths = Math.max(9000, Math.min(9999, value)) }
-                    onHistoryEdited: function(value) { dialog.vrrHistorySeconds = Math.max(10, Math.min(300, value)) }
-                    onToleranceEdited: function(value) { dialog.vrrToleranceUs = Math.round(Math.max(200, Math.min(2000, value)) / 50) * 50 }
+                    onBufferEdited: function(value) {
+                        dialog.vsyncOn = true
+                        dialog.vrrBufferPerMille = Math.max(250, Math.min(4000, value))
+                    }
+                    onTargetEdited: function(value) {
+                        dialog.vsyncOn = true
+                        dialog.vrrTargetHundredths = Math.max(9000, Math.min(9999, value))
+                    }
+                    onHistoryEdited: function(value) {
+                        dialog.vsyncOn = true
+                        dialog.vrrHistorySeconds = Math.max(10, Math.min(300, value))
+                    }
+                    onToleranceEdited: function(value) {
+                        dialog.vsyncOn = true
+                        dialog.vrrToleranceUs = Math.round(Math.max(200, Math.min(2000, value)) / 50) * 50
+                    }
                 }
 
                 CheckBox {
@@ -774,20 +865,26 @@ NavigableDialog {
                     text: qsTr("Reduce judder")
                     hoverEnabled: !SystemProperties.hoverEffectsDisabled
                     checked: dialog.smoothVrrFrameTiming
-                    onToggled: dialog.smoothVrrFrameTiming = checked
+                    onToggled: {
+                        dialog.vsyncOn = true
+                        dialog.smoothVrrFrameTiming = checked
+                        checked = Qt.binding(function() { return dialog.smoothVrrFrameTiming })
+                    }
                 }
             }
 
             HostSettingRow {
                 forApp: dialog.forApp
                 Layout.fillWidth: true
+                objectName: "codecRow"
                 title: qsTr("Video codec")
                 globalText: dialog.codecNames[dialog.basePrefs.videoCodecConfig] || qsTr("Automatic (Recommended)")
                 overridden: dialog.codecOn
-                onOverrideToggled: function(on) { dialog.codecOn = on }
+                onResetRequested: dialog.resetGroup("codec")
 
                 AutoResizingComboBox {
                     id: codecComboBox
+                    objectName: "codecComboBox"
                     Layout.fillWidth: true
                     textRole: "text"
                     hoverEnabled: !SystemProperties.hoverEffectsDisabled
@@ -817,7 +914,10 @@ NavigableDialog {
                         recalculateWidth()
                     }
 
-                    onActivated: dialog.codecValue = codecModel.get(currentIndex).val
+                    onActivated: {
+                        dialog.codecOn = true
+                        dialog.codecValue = codecModel.get(currentIndex).val
+                    }
                 }
             }
 
@@ -827,14 +927,18 @@ NavigableDialog {
                 title: qsTr("YUV 4:4:4")
                 globalText: dialog.onOff(dialog.basePrefs.enableYUV444)
                 overridden: dialog.yuv444On
-                onOverrideToggled: function(on) { dialog.yuv444On = on }
+                onResetRequested: dialog.resetGroup("yuv444")
 
                 CheckBox {
                     Layout.fillWidth: true
                     text: qsTr("Enable YUV 4:4:4")
                     hoverEnabled: !SystemProperties.hoverEffectsDisabled
                     checked: dialog.yuv444Enabled
-                    onToggled: dialog.yuv444Enabled = checked
+                    onToggled: {
+                        dialog.yuv444On = true
+                        dialog.yuv444Enabled = checked
+                        checked = Qt.binding(function() { return dialog.yuv444Enabled })
+                    }
                 }
             }
         }
