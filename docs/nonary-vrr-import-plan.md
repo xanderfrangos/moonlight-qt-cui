@@ -14,6 +14,36 @@ Three pieces of work, in the order they should land:
 
 Parts 1 and 2 don't depend on Part 3 and can land first.
 
+## Status (2026-12-07)
+
+All three parts are done. Where the work differed from the plan below:
+
+- **Batch B was ported, not picked.** The four commits rewrite the same files
+  several times, so their end state at `26e7a442` was merged into the fork in
+  one commit, with the stock pacer and Timestamp Pacing hunks put back.
+  `vrrDisplay` follows VRR Pacing Mode with V-Sync, since the fork never sends
+  fixed refresh to Nonary's worker.
+- **Capture latency** is recorded on the stock and VRR paths. Timestamp Pacing
+  keeps its plain render call and records nothing.
+- **Batch C:**
+  - `aba1c92c` brings only the SteamOS 3.10.x limit for the host Vulkan
+    layer. The fork has no overlay warning or Gamescope stats grant.
+  - `5922a2ac` keeps the fork's libva launcher instead of Nonary's plain
+    `AppRun`.
+  - `f6986d90` wasn't needed.
+  - From `8e6638d7`, only the `DISABLE_GAMESCOPE_WSI` check in `plvk.cpp` is
+    taken, so the renderer agrees with the Flatpak launcher.
+  - The libplacebo patch that upstream deleted is restored in
+    `packaging/flatpak/`, because the Flatpak's pinned libplacebo still needs
+    it.
+- **HUD and graph:** as planned. The row reads "Capture to display latency"
+  (adding "predicted scanout" for a Gamescope prediction) or "Estimated
+  latency to present". The graph is hidden when the host didn't agree to
+  capture timing or Timestamp Pacing is on.
+
+Not checked here: Linux and macOS builds (CI builds the AppImage, not the
+Flatpak or macOS), and the play tests under [Checks](#checks).
+
 ## Ground rules
 
 - **Timestamp Pacing does not change.** VRR Pacing Mode takes Nonary's latest
